@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Qué es un NMS · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="que-es-un-nms">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 01 DE 13</span><h1>Ver una red que no se ve: qué es un NMS</h1><p class="lede">Una red de operador tiene cientos de equipos repartidos por la ciudad y nadie puede ir a mirarlos. Este capítulo arma el mapa del sistema que los vigila: qué piezas tiene, qué parte del trabajo es suya, cuál es de otros sistemas y quién lo usa.</p></header>
+<section><div class="prose"><p>Es lunes, son las 21:40 y en el centro de operaciones de Fibra Ejemplo una de las pantallas grandes cambia de color. Un recuadro que estaba verde se pone naranja: el enlace de subida de la <code>OLT-NORTE-3</code>, el que la une con el router <code>AGR-NORTE-1</code> de la central Norte, está al 96 % de su capacidad. Nadie ha llamado todavía. Los clientes de esa OLT solo notan que los videos tardan un poco más en arrancar. Daniela, la operadora del turno de noche, abre el gráfico, ve que la curva sube desde las ocho y avisa a Rodrigo, el ingeniero de guardia.</p><p>Ahora imagina el mismo lunes en un operador sin esa pantalla. El enlace se llena igual, pero nadie lo sabe hasta que, a las diez y media, el centro de atención recibe cuarenta llamadas de gente que dice «el Internet anda lento». Atención no sabe si es un problema de cada casa o de todo el barrio. Pasa una hora antes de que alguien de la red mire el equipo correcto.</p><p>La diferencia entre las dos noches es un <b>NMS</b> (<i>Network Management System</i>, sistema de gestión de red): el sistema que escucha a todos los equipos de la red, guarda lo que dicen, se da cuenta cuando algo se sale de lo normal y se lo muestra a las personas correctas. Este curso explica cómo funciona por dentro. Este primer capítulo dibuja el mapa: sus piezas, su parte del trabajo, la de los sistemas vecinos y la de las personas que lo usan.</p></div></section>
+<section><h2>La torre de control: radares, avisos y un registro de todo</h2><div class="analogia"><b>Imagínalo así</b><p>Piensa en la torre de control de un aeropuerto. Los controladores no vuelan ningún avión, pero ven a todos a la vez. Tienen un <b>radar</b> que barre el cielo cada pocos segundos y dibuja dónde está cada avión. Reciben <b>avisos</b> de los pilotos cuando pasa algo («tenemos una falla en un motor») sin esperar a que les pregunten. Guardan un <b>registro</b> de todo lo que pasó, para saber después en qué orden ocurrieron las cosas. Y tienen <b>reglas</b> que les dicen qué es normal y qué es una emergencia, a quién llamar y en cuánto tiempo.</p></div><div class="prose"><p>Un NMS es esa torre para una red. El radar es el <b>sondeo</b> (<i>polling</i>): cada pocos minutos, el NMS le pregunta a cada equipo cómo está y cuánto tráfico pasó por cada puerto. Los avisos son los mensajes que el equipo manda por su cuenta cuando algo cambia, como una <b>trap</b> (aviso) de <b>SNMP</b> (<i>Simple Network Management Protocol</i>, protocolo simple de gestión de red), el protocolo más usado para vigilar equipos, o una línea de <b>syslog</b> (de <i>system log</i>, registro del sistema), el diario de eventos que cada equipo escribe. El registro es la base de datos histórica. Y las reglas son los <b>umbrales</b> (<i>thresholds</i>), los límites a partir de los cuales una medida se convierte en problema.</p><p>Y como la torre, el NMS <b>no maneja los aviones</b>: no configura equipos ni da de alta clientes. Su trabajo es que la red se vea. Quien la arregla es una persona, o un sistema distinto, que actúa con lo que el NMS le mostró.</p><p>El radar más simple de todos es una pregunta de una sola palabra: «¿estás ahí?». Antes de leer contadores o recibir avisos, todo NMS comprueba que cada equipo responde. Lo puedes hacer tú con tu propia conexión.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Sé el radar de un solo equipo</h3></div><p>Vas a hacer lo que hace un NMS con cada equipo cada pocos segundos o minutos: preguntar si responde y cuánto tarda. Usarás <b>ping</b>, la prueba que manda un mensaje <b>ICMP</b> (<i>Internet Control Message Protocol</i>, protocolo de mensajes de control de Internet) de «eco» y espera la respuesta. Solo mide: no cambia nada.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>ipconfig</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>ping -n 30 1.1.1.1</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>ping -c 30 1.1.1.1</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Mira las treinta respuestas. Cada línea dice el tiempo de ida y vuelta en milisegundos (<code>tiempo=</code> o <code>time=</code>).</span></li><li><span>Al final, anota el resumen: cuántos paquetes se perdieron y el tiempo mínimo, promedio y máximo.</span></li><li><span>Repite el ping contra la <b>puerta de enlace</b> (<i>default gateway</i>) de tu casa, la dirección que muestra <code>ipconfig</code> en Windows, o <code>ip route</code> en Linux después de <code>default via</code> (suele ser <code>192.168.1.1</code> o <code>192.168.0.1</code>). Compara los tiempos.</span></li></ol><p><b>Qué observar:</b> un NMS guarda exactamente estos tres datos por cada equipo: si respondió, cuánto tardó y cuántas preguntas se perdieron. Si de treinta se pierden tres, el equipo está «vivo» pero algo anda mal en el camino. La puerta de enlace responde en uno o dos milisegundos porque está en tu casa; el servidor de Internet tarda más porque la pregunta cruza la red del operador. Algunos equipos no contestan el ping a propósito, por seguridad: para un NMS eso no significa que estén caídos, y por eso no se fía solo del ping.</p></div></section>
+<section><h2>El mapa en una página</h2><div class="prose"><p>El curso general <a href="https://aaramirez.github.io/telco/" target="_blank" rel="noopener">Cómo funciona un telco</a> ya presentó a este sistema. Su capítulo 27, <a href="https://aaramirez.github.io/telco/27-gestion-de-red.html" target="_blank" rel="noopener">Gestión de red</a>, explica que cada equipo de la red se deja vigilar a distancia, presenta SNMP, syslog y la telemetría, y ordena el trabajo en cinco áreas. El capítulo 29, <a href="https://aaramirez.github.io/telco/29-las-plataformas-de-gestion-en-la-practica.html" target="_blank" rel="noopener">Las plataformas de gestión en la práctica</a>, muestra tres familias de herramientas: el gestor de las <b>OLT</b> (<i>Optical Line Terminal</i>, terminal de línea óptica), los equipos de la central que atienden a las casas de un barrio; el servidor que configura el equipo de la casa y el NMS de monitoreo. Y el capítulo 31, <a href="https://aaramirez.github.io/telco/31-el-noc.html" target="_blank" rel="noopener">El NOC</a>, cuenta cómo un <b>NOC</b> (<i>Network Operations Center</i>, centro de operaciones de red) vigila la red las 24 horas y convierte una alarma en una solución. Si nunca los leíste, conviene hacerlo antes: aquí se dan por sabidos y se explican a fondo.</p><p>Este curso se queda con una pieza de ese mapa: el NMS de monitoreo, y todo lo que hace falta para que funcione. Cómo encuentra los equipos y arma el mapa de la red (capítulo 2). Cómo habla con ellos: SNMP, syslog, telemetría y flujos de tráfico (parte 2). Cómo convierte miles de eventos en pocas alarmas, y pocas alarmas en una causa (parte 3). Cómo mide el rendimiento y anticipa cuándo ampliar (parte 4). Y cómo trabaja el NOC con todo eso (parte 5).</p></div><figure class="fig fig-arquitectura" id="01-diagrama-1"><div class="lienzo"><svg viewBox="0 0 920 440" style="min-width:760px" role="img" aria-label="Dónde estamos: abajo, la red del operador, desde la ONT de la casa hasta la OLT, el router de agregación, el core con el BNG y los servidores. Arriba a la izquierda, los sistemas que cambian la red (OSS, sistema del fabricante y ACS), atenuados; arriba a la derecha, los sistemas del negocio y de atención, con el sistema de tickets. En el medio, resaltado, el NMS: recibe datos de los equipos de la red por flechas que suben y entrega alarmas y tickets hacia la derecha. El NMS no configura equipos.">
+  <defs>
+    <marker id="n11-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n11-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+  </defs>
+
+  
+  <g class="apagado">
+    <rect x="10" y="12" width="440" height="122" rx="12" class="d-sis" style="fill-opacity:.35"/>
+    <text x="24" y="34" class="t t-xs t-b k-sis">SISTEMAS QUE CAMBIAN LA RED</text>
+    <rect x="28" y="50" width="120" height="62" rx="9" class="caja"/><text x="88" y="78" text-anchor="middle" class="t t-b">OSS</text><text x="88" y="96" text-anchor="middle" class="t t-s t-m">órdenes, inventario</text>
+    <rect x="164" y="50" width="130" height="62" rx="9" class="caja"/><text x="229" y="78" text-anchor="middle" class="t t-b">EMS</text><text x="229" y="96" text-anchor="middle" class="t t-s t-m">sistema del fabricante</text>
+    <rect x="310" y="50" width="122" height="62" rx="9" class="caja"/><text x="371" y="78" text-anchor="middle" class="t t-b">ACS</text><text x="371" y="96" text-anchor="middle" class="t t-s t-m">equipo de la casa</text>
+    <path d="M88 112 260 336" class="ln" style="stroke-width:1.6" marker-end="url(#n11-fl)"/>
+    <path d="M229 112 286 336" class="ln" style="stroke-width:1.6" marker-end="url(#n11-fl)"/>
+    <path d="M371 112 110 336" class="ln" style="stroke-width:1.6" marker-end="url(#n11-fl)"/>
+    <text x="150" y="160" class="t t-s t-m">configuran</text>
+  </g>
+
+  
+  <rect x="470" y="12" width="440" height="122" rx="12" class="d-sis" style="fill-opacity:.35"/>
+  <text x="484" y="34" class="t t-xs t-b k-sis">NEGOCIO Y ATENCIÓN</text>
+  <g class="apagado">
+    <rect x="488" y="50" width="120" height="62" rx="9" class="caja"/><text x="548" y="78" text-anchor="middle" class="t t-b">BSS</text><text x="548" y="96" text-anchor="middle" class="t t-s t-m">vende y factura</text>
+    <rect x="772" y="50" width="122" height="62" rx="9" class="caja"/><text x="833" y="78" text-anchor="middle" class="t t-b">Atención</text><text x="833" y="96" text-anchor="middle" class="t t-s t-m">pantallas y CRM</text>
+  </g>
+  <rect x="626" y="50" width="130" height="62" rx="9" class="caja"/><text x="691" y="78" text-anchor="middle" class="t t-b">Tickets</text><text x="691" y="96" text-anchor="middle" class="t t-s t-m">mesa de incidentes</text>
+
+  
+  <rect x="340" y="186" width="280" height="76" rx="12" class="c-apl" style="stroke-width:2.5"/>
+  <text x="480" y="216" text-anchor="middle" class="t t-b" style="font-size:17px">NMS</text>
+  <text x="480" y="238" text-anchor="middle" class="t t-s">recoge · guarda · compara · avisa</text>
+  <text x="480" y="254" text-anchor="middle" class="t t-xs t-b k-apl">ESTE CURSO</text>
+  <path d="M620 206 680 116" class="ln s-apl" style="stroke-width:2.4" marker-end="url(#n11-fl-apl)"/>
+  <text x="664" y="170" class="t t-s k-apl">alarmas y tickets</text>
+
+  
+  <rect x="10" y="300" width="170" height="130" rx="12" class="d-casa" style="fill-opacity:.35"/>
+  <text x="24" y="322" class="t t-xs t-b k-casa">CASA DEL CLIENTE</text>
+  <rect x="190" y="300" width="720" height="130" rx="12" class="d-oper" style="fill-opacity:.35"/>
+  <text x="204" y="322" class="t t-xs t-b k-oper">RED DEL OPERADOR</text>
+
+  <rect x="30" y="340" width="120" height="52" rx="9" class="caja"/><text x="90" y="371" text-anchor="middle" class="t t-b">ONT</text>
+  <text x="90" y="414" text-anchor="middle" class="t t-s t-m">se ve por la OLT</text>
+  <rect x="222" y="340" width="120" height="52" rx="9" class="caja"/><text x="282" y="371" text-anchor="middle" class="t t-b">OLT</text>
+  <rect x="384" y="340" width="150" height="52" rx="9" class="caja"/><text x="459" y="371" text-anchor="middle" class="t t-b">Agregación</text>
+  <rect x="576" y="340" width="150" height="52" rx="9" class="caja"/><text x="651" y="371" text-anchor="middle" class="t t-b">BNG y core</text>
+  <rect x="768" y="340" width="126" height="52" rx="9" class="caja"/><text x="831" y="371" text-anchor="middle" class="t t-b">Servidores</text>
+  <line x1="150" y1="366" x2="222" y2="366" class="ln s-fis" style="stroke-width:3"/>
+  <line x1="342" y1="366" x2="384" y2="366" class="ln" style="stroke-width:2"/>
+  <line x1="534" y1="366" x2="576" y2="366" class="ln" style="stroke-width:2"/>
+  <line x1="726" y1="366" x2="768" y2="366" class="ln" style="stroke-width:2"/>
+
+  
+  <path d="M296 340 392 264" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n11-fl-apl)"/>
+  <path d="M459 340 459 264" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n11-fl-apl)"/>
+  <path d="M640 340 540 264" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n11-fl-apl)"/>
+  <path d="M820 340 604 260" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n11-fl-apl)"/>
+  <text x="700" y="296" class="t t-s k-apl">contadores, avisos, registros</text>
+</svg></div><figcaption><b>Dónde estamos.</b> Tres franjas. Abajo, la red del operador: de la casa del cliente a la central y al centro de la red. Arriba a la izquierda, los sistemas que hacen cambios en la red (el OSS, el gestor de cada fabricante y el ACS que configura el equipo de la casa); arriba a la derecha, los sistemas del negocio (el BSS). En el medio, resaltado, el NMS: las flechas que suben desde los equipos son datos que el NMS recoge; las que salen del NMS hacia la derecha son alarmas y tickets que entrega a otros. El NMS no tiene flechas que bajen a configurar: ese es el trabajo de los sistemas de la izquierda. Este curso vive en la caja resaltada.</figcaption></figure></section>
+<section><h2>FCAPS: qué parte de la gestión es del NMS</h2><div class="prose"><p>La industria ordenó hace décadas todo lo que hay que hacer para administrar una red en cinco áreas, en la recomendación M.3400 de la <b>UIT</b> (Unión Internacional de Telecomunicaciones, en inglés <i>International Telecommunication Union</i>, ITU). Las iniciales de esas áreas en inglés forman la palabra <b>FCAPS</b>:</p><ul><li><b>Fallas</b> (<i>Fault</i>): darse cuenta de que algo se rompió, avisar y seguirlo hasta que se arregle.</li><li><b>Configuración</b> (<i>Configuration</i>): cambiar cómo está armado un equipo y llevar el registro de esos cambios.</li><li><b>Contabilidad</b> (<i>Accounting</i>): medir cuánto usó cada cliente, para cobrarle.</li><li><b>Rendimiento</b> (<i>Performance</i>): medir qué tan bien funciona la red con el tiempo.</li><li><b>Seguridad</b> (<i>Security</i>): controlar quién entra a cada equipo y qué hace.</li></ul><p>En un operador mediano esas cinco áreas no viven en un solo sistema. Cada una tiene un dueño, y saber quién es evita buscar un dato en el lugar equivocado:</p><ul><li><b>Fallas y rendimiento son del NMS.</b> Es el que recibe los avisos, mide los contadores, guarda los históricos y alarma. Es el tema de este curso.</li><li><b>La configuración y la activación son del OSS</b> (<i>Operations Support Systems</i>, sistemas de soporte a la operación), el conjunto de sistemas que lleva el inventario oficial, recibe las órdenes de servicio y le dice a cada equipo cómo configurarse. El curso <a href="https://aaramirez.github.io/oss/temario.html" target="_blank" rel="noopener">OSS: los sistemas que operan la red</a> lo explica a fondo.</li><li><b>La contabilidad es del BSS</b> (<i>Business Support Systems</i>, sistemas de soporte al negocio), los sistemas que venden, facturan y cobran. Está en el curso <a href="https://aaramirez.github.io/bss/temario.html" target="_blank" rel="noopener">BSS: los sistemas del negocio del operador</a>.</li><li><b>La seguridad se reparte</b>: el control de acceso a los equipos lo lleva un servidor de autenticación, y la vigilancia de ataques, un centro de seguridad. El NMS le aporta sus registros.</li></ul></div><figure class="fig fig-esquema" id="01-diagrama-2"><div class="lienzo"><svg viewBox="0 0 924 390" style="min-width:760px" role="img" aria-label="FCAPS y sus dueños. Cinco columnas: Fallas (pregunta: qué se rompió; ejemplo: cae un puerto PON; dueño: el NMS), Configuración (cómo está armado; alta de una ONT; dueño: el OSS con el sistema del fabricante), Contabilidad (cuánto usó cada cliente; el consumo del mes; dueño: el BSS), Rendimiento (qué tan bien anda; un enlace al 96 %; dueño: el NMS) y Seguridad (quién entró y qué hizo; un acceso a un router; dueño: el control de acceso y el centro de seguridad). Fallas y rendimiento están resaltadas. Abajo, flechas: el NMS le presta el inventario descubierto al OSS y sus registros al área de seguridad; al BSS no le presta nada, porque mide el consumo por su cuenta.">
+  <defs>
+    <marker id="n12-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+  </defs>
+  <style>.n12-c{font-size:12px}.n12-l{font-size:30px;font-weight:700}</style>
+
+  
+  <rect x="14" y="14" width="168" height="290" rx="12" class="c-red" style="stroke-width:2.2"/>
+  <text x="98" y="52" text-anchor="middle" class="t n12-l k-red">F</text>
+  <text x="98" y="76" text-anchor="middle" class="t t-b">Fallas</text>
+  <text x="98" y="94" text-anchor="middle" class="t n12-c t-m" font-style="italic">Fault</text>
+  <line x1="30" y1="108" x2="166" y2="108" class="ln"/>
+  <text x="98" y="132" text-anchor="middle" class="t">«¿Qué se rompió?»</text>
+  <text x="98" y="166" text-anchor="middle" class="t n12-c t-m">cae un puerto PON</text>
+  <text x="98" y="184" text-anchor="middle" class="t n12-c t-m">de una OLT</text>
+  <line x1="30" y1="206" x2="166" y2="206" class="ln"/>
+  <text x="98" y="230" text-anchor="middle" class="t n12-c t-m">DUEÑO</text>
+  <text x="98" y="256" text-anchor="middle" class="t t-b k-red" style="font-size:16px">NMS</text>
+  <text x="98" y="280" text-anchor="middle" class="t n12-c k-red">este curso</text>
+
+  
+  <rect x="196" y="14" width="168" height="290" rx="12" class="caja"/>
+  <text x="280" y="52" text-anchor="middle" class="t n12-l t-m">C</text>
+  <text x="280" y="76" text-anchor="middle" class="t t-b">Configuración</text>
+  <text x="280" y="94" text-anchor="middle" class="t n12-c t-m" font-style="italic">Configuration</text>
+  <line x1="212" y1="108" x2="348" y2="108" class="ln"/>
+  <text x="280" y="132" text-anchor="middle" class="t">«¿Cómo está armado?»</text>
+  <text x="280" y="166" text-anchor="middle" class="t n12-c t-m">alta de una ONT,</text>
+  <text x="280" y="184" text-anchor="middle" class="t n12-c t-m">cambio de plan</text>
+  <line x1="212" y1="206" x2="348" y2="206" class="ln"/>
+  <text x="280" y="230" text-anchor="middle" class="t n12-c t-m">DUEÑO</text>
+  <text x="280" y="256" text-anchor="middle" class="t t-b" style="font-size:16px">OSS</text>
+  <text x="280" y="280" text-anchor="middle" class="t n12-c t-m">con el EMS de cada marca</text>
+
+  
+  <rect x="378" y="14" width="168" height="290" rx="12" class="caja"/>
+  <text x="462" y="52" text-anchor="middle" class="t n12-l t-m">A</text>
+  <text x="462" y="76" text-anchor="middle" class="t t-b">Contabilidad</text>
+  <text x="462" y="94" text-anchor="middle" class="t n12-c t-m" font-style="italic">Accounting</text>
+  <line x1="394" y1="108" x2="530" y2="108" class="ln"/>
+  <text x="462" y="132" text-anchor="middle" class="t">«¿Cuánto usó?»</text>
+  <text x="462" y="166" text-anchor="middle" class="t n12-c t-m">consumo del mes,</text>
+  <text x="462" y="184" text-anchor="middle" class="t n12-c t-m">factura del cliente</text>
+  <line x1="394" y1="206" x2="530" y2="206" class="ln"/>
+  <text x="462" y="230" text-anchor="middle" class="t n12-c t-m">DUEÑO</text>
+  <text x="462" y="256" text-anchor="middle" class="t t-b" style="font-size:16px">BSS</text>
+  <text x="462" y="280" text-anchor="middle" class="t n12-c t-m">vende y factura</text>
+
+  
+  <rect x="560" y="14" width="168" height="290" rx="12" class="c-red" style="stroke-width:2.2"/>
+  <text x="644" y="52" text-anchor="middle" class="t n12-l k-red">P</text>
+  <text x="644" y="76" text-anchor="middle" class="t t-b">Rendimiento</text>
+  <text x="644" y="94" text-anchor="middle" class="t n12-c t-m" font-style="italic">Performance</text>
+  <line x1="576" y1="108" x2="712" y2="108" class="ln"/>
+  <text x="644" y="132" text-anchor="middle" class="t">«¿Qué tan bien anda?»</text>
+  <text x="644" y="166" text-anchor="middle" class="t n12-c t-m">un enlace al 96 %,</text>
+  <text x="644" y="184" text-anchor="middle" class="t n12-c t-m">potencia que baja</text>
+  <line x1="576" y1="206" x2="712" y2="206" class="ln"/>
+  <text x="644" y="230" text-anchor="middle" class="t n12-c t-m">DUEÑO</text>
+  <text x="644" y="256" text-anchor="middle" class="t t-b k-red" style="font-size:16px">NMS</text>
+  <text x="644" y="280" text-anchor="middle" class="t n12-c k-red">este curso</text>
+
+  
+  <rect x="742" y="14" width="168" height="290" rx="12" class="caja"/>
+  <text x="826" y="52" text-anchor="middle" class="t n12-l t-m">S</text>
+  <text x="826" y="76" text-anchor="middle" class="t t-b">Seguridad</text>
+  <text x="826" y="94" text-anchor="middle" class="t n12-c t-m" font-style="italic">Security</text>
+  <line x1="758" y1="108" x2="894" y2="108" class="ln"/>
+  <text x="826" y="132" text-anchor="middle" class="t">«¿Quién entró?»</text>
+  <text x="826" y="166" text-anchor="middle" class="t n12-c t-m">acceso a un router,</text>
+  <text x="826" y="184" text-anchor="middle" class="t n12-c t-m">intento de ataque</text>
+  <line x1="758" y1="206" x2="894" y2="206" class="ln"/>
+  <text x="826" y="230" text-anchor="middle" class="t n12-c t-m">DUEÑO</text>
+  <text x="826" y="256" text-anchor="middle" class="t t-b" style="font-size:15px">control de acceso</text>
+  <text x="826" y="280" text-anchor="middle" class="t n12-c t-m">y centro de seguridad</text>
+
+  
+  <path d="M98 306 C98 356 280 356 280 310" class="ln ln-d" style="stroke-width:1.6" marker-end="url(#n12-fl)"/>
+  <text x="189" y="376" text-anchor="middle" class="t n12-c t-m">inventario descubierto</text>
+  <path d="M644 306 C644 356 826 356 826 310" class="ln ln-d" style="stroke-width:1.6" marker-end="url(#n12-fl)"/>
+  <text x="735" y="376" text-anchor="middle" class="t n12-c t-m">registros (syslog)</text>
+  <text x="462" y="336" text-anchor="middle" class="t n12-c t-m">mide el consumo por su cuenta:</text>
+  <text x="462" y="354" text-anchor="middle" class="t n12-c t-m">el NMS no le presta nada</text>
+</svg></div><figcaption><b>FCAPS y sus dueños.</b> Cinco columnas, una por área de la gestión. Arriba, la pregunta que responde cada área; en el medio, un ejemplo de un operador de fibra; abajo, el sistema dueño. Las dos columnas resaltadas, fallas y rendimiento, son del NMS. Las flechas finas de abajo muestran lo que el NMS les presta a las otras: el inventario descubierto al OSS, los registros al área de seguridad y nada al BSS, que mide el consumo por su cuenta.</figcaption></figure><div class="prose"><p>Los bordes se tocan. El NMS descubre equipos, y eso se parece al inventario; algunos NMS pueden reiniciar un puerto, y eso se parece a configurar. Pero hay una regla simple: <b>el NMS mira y avisa; los cambios los hace el OSS o una persona</b>. Cuando un NMS ejecuta una acción automática, como reiniciar un servicio que se colgó, lo hace dentro de reglas que alguien aprobó, y el capítulo 13 muestra hasta dónde conviene llegar.</p></div></section>
+<section><h2>Las piezas: colectores, base de datos, motor de alarmas, tableros, notificaciones y tickets</h2><div class="prose"><p>Por dentro, cualquier NMS, sea de código abierto o comercial, tiene las mismas seis piezas. Cambian los nombres en cada producto, pero el trabajo es el mismo.</p><p><b>Los colectores</b> (<i>collectors</i>, también llamados <i>pollers</i>). Son los programas que hablan con los equipos. Unos preguntan: cada cinco minutos leen por SNMP los contadores de cada puerto, la temperatura, la potencia óptica. Otros escuchan: reciben las traps y las líneas de syslog que los equipos mandan solos. En una red grande hay varios colectores, repartidos cerca de los equipos que vigilan.</p><p><b>La base de datos.</b> Guarda tres tipos de cosas. Las <b>series de tiempo</b> (<i>time series</i>): cada medida con su hora, por ejemplo «enlace de subida de <code>OLT-NORTE-3</code>, 21:40, 9,6 Gbps». Los <b>eventos</b> (<i>events</i>): cada cosa que pasó, como «el puerto 5 se cayó a las 03:12». Y el <b>inventario descubierto</b>: qué equipos hay, qué puertos tienen y cómo se conectan.</p><p><b>El motor de alarmas.</b> Compara cada medida con su umbral y cada evento con sus reglas, y decide qué merece una <b>alarma</b> (<i>alarm</i>), un aviso que pide que alguien actúe, con una <b>severidad</b> (<i>severity</i>) que dice qué tan grave es. También junta las alarmas que tienen una misma causa, la <b>correlación</b> (<i>correlation</i>) de la parte 3.</p><p><b>Los tableros</b> (<i>dashboards</i>). Las pantallas donde las personas miran: mapas en verde, naranja y rojo, gráficos de tráfico, listas de alarmas abiertas.</p><p><b>Las notificaciones.</b> Los mensajes que salen hacia las personas: correo, mensaje de texto, chat o una llamada al celular de la guardia de esa noche.</p><p><b>Los tickets.</b> El <b>ticket</b> (caso o incidencia) es la ficha de un problema, que se sigue hasta cerrarlo. El NMS no suele ser el sistema de tickets, pero le abre uno por medio de una <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación de aplicaciones), la puerta por la que un programa le pide algo a otro.</p></div><figure class="fig fig-arquitectura" id="01-diagrama-3"><div class="lienzo"><svg viewBox="0 0 920 470" style="min-width:760px" role="img" aria-label="Las seis piezas de un NMS. Abajo, la red del operador con equipos como OLT-NORTE-3, AGR-NORTE-1, BNG-NORTE-1, CORE-1 y la energía de una central. Encima, dos colectores: el de sondeo pregunta por SNMP cada cinco minutos y recibe la respuesta; el de avisos solo escucha las traps y las líneas de syslog que los equipos mandan solos. Los dos escriben en la base de datos, que tiene tres cajones: series de tiempo, eventos e inventario. El motor de alarmas lee de la base y escribe alarmas. Arriba salen las tres piezas hacia las personas: los tableros leen de la base, y el motor dispara notificaciones y abre tickets. La información sube de los equipos a las personas.">
+  <defs>
+    <marker id="n13-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n13-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+  </defs>
+  <style>.n13-c{font-size:12px}</style>
+
+  <rect x="10" y="10" width="900" height="326" rx="14" class="c-apl" style="fill-opacity:.25"/>
+  <text x="26" y="32" class="t t-xs t-b k-apl">NMS</text>
+
+  
+  <rect x="100" y="44" width="220" height="58" rx="10" class="caja"/>
+  <text x="210" y="68" text-anchor="middle" class="t t-b">Tableros</text>
+  <text x="210" y="88" text-anchor="middle" class="t n13-c t-m">mapas, gráficos, listas</text>
+  <rect x="540" y="44" width="170" height="58" rx="10" class="caja"/>
+  <text x="625" y="68" text-anchor="middle" class="t t-b">Notificaciones</text>
+  <text x="625" y="88" text-anchor="middle" class="t n13-c t-m">correo, chat, llamada</text>
+  <rect x="730" y="44" width="160" height="58" rx="10" class="caja"/>
+  <text x="810" y="68" text-anchor="middle" class="t t-b">Tickets</text>
+  <text x="810" y="88" text-anchor="middle" class="t n13-c t-m">por API a la mesa</text>
+
+  
+  <rect x="40" y="140" width="540" height="100" rx="12" class="caja"/>
+  <text x="310" y="162" text-anchor="middle" class="t t-b">Base de datos</text>
+  <rect x="56" y="176" width="160" height="50" rx="8" class="c-red"/>
+  <text x="136" y="198" text-anchor="middle" class="t n13-c t-b">series de tiempo</text>
+  <text x="136" y="216" text-anchor="middle" class="t n13-c t-m">medida + hora</text>
+  <rect x="230" y="176" width="160" height="50" rx="8" class="c-fis"/>
+  <text x="310" y="198" text-anchor="middle" class="t n13-c t-b">eventos</text>
+  <text x="310" y="216" text-anchor="middle" class="t n13-c t-m">qué pasó y cuándo</text>
+  <rect x="404" y="176" width="160" height="50" rx="8" class="c-enl"/>
+  <text x="484" y="198" text-anchor="middle" class="t n13-c t-b">inventario</text>
+  <text x="484" y="216" text-anchor="middle" class="t n13-c t-m">equipos y vínculos</text>
+
+  
+  <rect x="660" y="150" width="230" height="80" rx="12" class="caja" style="stroke-width:2"/>
+  <text x="775" y="182" text-anchor="middle" class="t t-b">Motor de alarmas</text>
+  <text x="775" y="202" text-anchor="middle" class="t n13-c t-m">umbrales, reglas,</text>
+  <text x="775" y="218" text-anchor="middle" class="t n13-c t-m">correlación</text>
+  <line x1="584" y1="190" x2="656" y2="190" class="ln" style="stroke-width:1.8" marker-start="url(#n13-fl)" marker-end="url(#n13-fl)"/>
+  <text x="620" y="180" text-anchor="middle" class="t n13-c t-m">lee y</text>
+  <text x="620" y="208" text-anchor="middle" class="t n13-c t-m">escribe</text>
+
+  
+  <line x1="210" y1="140" x2="210" y2="106" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+  <line x1="700" y1="150" x2="640" y2="106" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+  <line x1="820" y1="150" x2="815" y2="106" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+
+  
+  <rect x="80" y="262" width="300" height="62" rx="10" class="caja"/>
+  <text x="230" y="288" text-anchor="middle" class="t t-b">Colector de sondeo</text>
+  <text x="230" y="308" text-anchor="middle" class="t n13-c t-m">pregunta por SNMP cada 5 min</text>
+  <rect x="480" y="262" width="320" height="62" rx="10" class="caja"/>
+  <text x="640" y="288" text-anchor="middle" class="t t-b">Colector de avisos</text>
+  <text x="640" y="308" text-anchor="middle" class="t n13-c t-m">escucha traps y syslog</text>
+  <line x1="230" y1="262" x2="230" y2="244" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+  <line x1="600" y1="262" x2="540" y2="244" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+
+  
+  <rect x="10" y="368" width="900" height="94" rx="12" class="d-oper" style="fill-opacity:.35"/>
+  <text x="24" y="452" class="t t-xs t-b k-oper">RED DEL OPERADOR · UNOS 250 EQUIPOS</text>
+  <rect x="30" y="378" width="160" height="46" rx="9" class="caja"/><text x="110" y="406" text-anchor="middle" class="t t-mono n13-c t-b">OLT-NORTE-3</text>
+  <rect x="210" y="378" width="160" height="46" rx="9" class="caja"/><text x="290" y="406" text-anchor="middle" class="t t-mono n13-c t-b">AGR-NORTE-1</text>
+  <rect x="390" y="378" width="160" height="46" rx="9" class="caja"/><text x="470" y="406" text-anchor="middle" class="t t-mono n13-c t-b">BNG-NORTE-1</text>
+  <rect x="570" y="378" width="140" height="46" rx="9" class="caja"/><text x="640" y="406" text-anchor="middle" class="t t-mono n13-c t-b">CORE-1</text>
+  <rect x="730" y="378" width="160" height="46" rx="9" class="caja"/><text x="810" y="406" text-anchor="middle" class="t n13-c t-b">energía de la central</text>
+
+  
+  <line x1="190" y1="326" x2="150" y2="374" class="ln ln-d" style="stroke-width:1.8" marker-end="url(#n13-fl)"/>
+  <line x1="200" y1="376" x2="240" y2="328" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+  <text x="146" y="356" text-anchor="end" class="t n13-c t-m">pregunta</text>
+  <text x="236" y="358" class="t n13-c k-apl">responde</text>
+  
+  <line x1="480" y1="376" x2="560" y2="328" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+  <line x1="640" y1="376" x2="640" y2="328" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+  <line x1="800" y1="376" x2="730" y2="328" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n13-fl-apl)"/>
+  <text x="790" y="358" class="t n13-c k-apl">avisos solos</text>
+</svg></div><figcaption><b>Las seis piezas de un NMS.</b> Abajo, los equipos de la red. Encima, los colectores: uno pregunta por SNMP cada cinco minutos (flechas que bajan y vuelven) y otro escucha avisos y registros que los equipos mandan solos (flechas que solo suben). En el centro, la base de datos con sus tres cajones: series de tiempo, eventos e inventario. A la derecha, el motor de alarmas, que lee de la base y escribe alarmas. Arriba, las tres salidas hacia las personas: tableros, notificaciones y tickets. Todo lo de color va hacia arriba: la información sube de los equipos a las personas.</figcaption></figure><div class="prose"><p>Ahora sigue un solo dato por toda esa cadena. Es el del lunes a la noche: el tráfico del enlace de subida de la <code>OLT-NORTE-3</code> hacia la <code>AGR-NORTE-1</code>, un enlace de 10 <b>Gbps</b> (<i>gigabits per second</i>, gigabits por segundo: miles de millones de bits por segundo).</p></div><figure class="fig fig-flujo" id="01-diagrama-4"><div class="lienzo"><svg viewBox="0 0 960 510" style="min-width:760px" role="img" aria-label="El viaje de un dato, como diagrama de secuencia con seis participantes: la OLT-NORTE-3, el colector, la base de datos, el motor de alarmas, la mensajería y el sistema de tickets. Medición: a las 21:35 el colector pide por SNMP el contador de bytes del enlace de subida y recibe la lectura 1; espera cinco minutos; a las 21:40 pide de nuevo y recibe la lectura 2, 360.000 millones de bytes más; calcula 360.000 millones por 8 dividido por 300 segundos, 9,6 Gbps, y lo guarda en la base. Decisión: el motor lee el valor, 96 % de 10 Gbps, lo compara con el umbral del 85 % y abre una alarma mayor. Aviso: el motor manda un mensaje al NOC y abre un ticket por la API. A la derecha, las fases: la medición tarda cinco minutos, la decisión y el aviso, segundos.">
+  <defs>
+    <marker id="n14-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n14-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+    <marker id="n14-fl-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+  </defs>
+  <style>.n14-c{font-size:12px}</style>
+
+  
+  <rect x="10" y="12" width="120" height="50" rx="9" class="caja"/><text x="70" y="34" text-anchor="middle" class="t t-mono n14-c t-b">OLT-NORTE-3</text><text x="70" y="52" text-anchor="middle" class="t n14-c t-m">el equipo</text>
+  <rect x="160" y="12" width="120" height="50" rx="9" class="c-apl"/><text x="220" y="34" text-anchor="middle" class="t t-b">Colector</text><text x="220" y="52" text-anchor="middle" class="t n14-c">pregunta</text>
+  <rect x="310" y="12" width="120" height="50" rx="9" class="c-apl"/><text x="370" y="34" text-anchor="middle" class="t t-b">Base de datos</text><text x="370" y="52" text-anchor="middle" class="t n14-c">guarda</text>
+  <rect x="460" y="12" width="120" height="50" rx="9" class="c-apl"/><text x="520" y="34" text-anchor="middle" class="t t-b">Motor</text><text x="520" y="52" text-anchor="middle" class="t n14-c">de alarmas</text>
+  <rect x="610" y="12" width="120" height="50" rx="9" class="c-apl"/><text x="670" y="34" text-anchor="middle" class="t t-b">Mensajería</text><text x="670" y="52" text-anchor="middle" class="t n14-c">avisa</text>
+  <rect x="745" y="12" width="110" height="50" rx="9" class="caja"/><text x="800" y="34" text-anchor="middle" class="t t-b">Tickets</text><text x="800" y="52" text-anchor="middle" class="t n14-c t-m">registra</text>
+  <line x1="70" y1="62" x2="70" y2="470" class="vida"/>
+  <line x1="220" y1="62" x2="220" y2="470" class="vida"/>
+  <line x1="370" y1="62" x2="370" y2="470" class="vida"/>
+  <line x1="520" y1="62" x2="520" y2="470" class="vida"/>
+  <line x1="670" y1="62" x2="670" y2="470" class="vida"/>
+  <line x1="800" y1="62" x2="800" y2="470" class="vida"/>
+
+  
+  <text x="145" y="92" text-anchor="middle" class="t n14-c">① 21:35 · GET contador</text>
+  <line x1="220" y1="98" x2="73" y2="98" class="ln s-red ln-d" style="stroke-width:2" marker-end="url(#n14-fl-red)"/>
+  <line x1="70" y1="122" x2="217" y2="122" class="ln s-red" style="stroke-width:2.2" marker-end="url(#n14-fl-red)"/>
+  <text x="145" y="138" text-anchor="middle" class="t n14-c t-m">lectura 1</text>
+  <text x="228" y="174" class="t n14-c t-m">… espera 5 minutos …</text>
+  
+  <text x="145" y="202" text-anchor="middle" class="t n14-c">② 21:40 · GET contador</text>
+  <line x1="220" y1="208" x2="73" y2="208" class="ln s-red ln-d" style="stroke-width:2" marker-end="url(#n14-fl-red)"/>
+  <line x1="70" y1="232" x2="217" y2="232" class="ln s-red" style="stroke-width:2.2" marker-end="url(#n14-fl-red)"/>
+  <text x="145" y="248" text-anchor="middle" class="t n14-c t-m">lectura 2: +360 GB</text>
+  
+  <rect x="140" y="262" width="160" height="40" rx="8" class="caja"/>
+  <text x="220" y="279" text-anchor="middle" class="t n14-c">③ 360 GB × 8 ÷ 300 s</text>
+  <text x="220" y="295" text-anchor="middle" class="t n14-c t-b">= 9,6 Gbps</text>
+  
+  <text x="295" y="322" text-anchor="middle" class="t n14-c">④ guarda 9,6 Gbps</text>
+  <line x1="220" y1="328" x2="367" y2="328" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n14-fl-apl)"/>
+  
+  <text x="445" y="352" text-anchor="middle" class="t n14-c">⑤ lee: 96 %</text>
+  <line x1="370" y1="358" x2="517" y2="358" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n14-fl-apl)"/>
+  
+  <rect x="445" y="370" width="150" height="40" rx="8" class="caja" style="stroke:var(--warm);stroke-width:2"/>
+  <text x="520" y="387" text-anchor="middle" class="t n14-c">⑥ 96 % &gt; 85 %</text>
+  <text x="520" y="403" text-anchor="middle" class="t n14-c t-b k-warm">alarma MAYOR</text>
+  
+  <text x="595" y="430" text-anchor="middle" class="t n14-c">⑦ aviso al NOC</text>
+  <line x1="520" y1="436" x2="667" y2="436" class="ln s-warm" style="stroke-width:2.2" marker-end="url(#n14-fl-w)"/>
+  <text x="660" y="456" text-anchor="middle" class="t n14-c">⑧ abre ticket por API</text>
+  <line x1="520" y1="462" x2="797" y2="462" class="ln s-warm" style="stroke-width:2.2" marker-end="url(#n14-fl-w)"/>
+
+  
+  <path d="M872 84v260" class="ln s-red" style="stroke-width:3"/>
+  <text x="882" y="200" class="t t-xs t-b k-red">MEDICIÓN</text>
+  <text x="882" y="218" class="t n14-c t-m">5 minutos</text>
+  <path d="M872 348v66" class="ln s-apl" style="stroke-width:3"/>
+  <text x="882" y="376" class="t t-xs t-b k-apl">DECISIÓN</text>
+  <text x="882" y="394" class="t n14-c t-m">segundos</text>
+  <path d="M872 422v46" class="ln s-warm" style="stroke-width:3"/>
+  <text x="882" y="442" class="t t-xs t-b k-warm">AVISO</text>
+  <text x="882" y="460" class="t n14-c t-m">segundos</text>
+  <text x="440" y="500" text-anchor="middle" class="t n14-c t-m">El equipo no sabe su tráfico «ahora»: solo cuenta bytes. El colector hace la cuenta con dos lecturas.</text>
+</svg></div><figcaption><b>El viaje de un dato, del puerto a la pantalla.</b> Seis participantes, de izquierda a derecha: la OLT, el colector, la base de datos, el motor de alarmas, la mensajería de la guardia y el sistema de tickets; el tiempo corre hacia abajo. En la medición (① a ④) el colector lee el contador del puerto dos veces, separadas cinco minutos, calcula 9,6 Gbps y lo guarda. En la decisión (⑤ y ⑥) el motor lee el valor, lo compara con el umbral del 85 % y abre una alarma mayor. En el aviso (⑦ y ⑧) sale un mensaje a la guardia y se abre un ticket. A la derecha, cuánto tarda cada fase: lo que más demora es esperar la segunda lectura.</figcaption></figure><div class="prose"><p>Un detalle de ese flujo importa mucho y vuelve en todo el curso: el equipo <b>no sabe cuánto tráfico tiene «ahora»</b>. Solo cuenta los bytes que pasaron desde que se encendió, como el cuentakilómetros de un auto. El colector lee ese contador dos veces y hace la cuenta: la diferencia de bytes, por 8 para pasarla a bits, dividida por los segundos entre lecturas. Con lecturas cada cinco minutos, el NMS ve promedios de cinco minutos. El capítulo 3 abre ese cálculo por completo.</p><p>Pruébalo en el laboratorio: cambia lo que le pasa al puerto y mira qué hace cada pieza.</p></div><div class="lab" id="01-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El viaje de un dato</h3></div><p class="hint">Elige qué le pasa al enlace de subida de la <code>OLT-NORTE-3</code> y avanza paso a paso por las seis piezas del NMS. En cada paso, mira qué dato tiene esa pieza y qué decide. Mueve el umbral de alarma y fíjate en qué paso cambia la historia. Prueba también «el puerto se cae» y «la OLT deja de responder»: el dato no siempre llega por el mismo camino.</p><style>
+[id="01-lab-1"] svg{min-width:520px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="01-lab-1"] svg .n1a-caja{fill:var(--paper);stroke:var(--line);stroke-width:1.5}
+[id="01-lab-1"] svg .n1a-caja.act{fill:var(--c-apl-s);stroke:var(--c-apl);stroke-width:3}
+[id="01-lab-1"] svg .n1a-caja.hecho{stroke:var(--c-apl)}
+[id="01-lab-1"] svg .n1a-caja.mudo{stroke-dasharray:5 4;opacity:.55}
+[id="01-lab-1"] svg .n1a-t{fill:var(--ink);font-size:13px;font-weight:700}
+[id="01-lab-1"] svg .n1a-s{fill:var(--muted);font-size:12px}
+[id="01-lab-1"] svg .n1a-dato{fill:var(--ink);font:600 12px var(--f-mono)}
+[id="01-lab-1"] svg .n1a-ln{stroke:var(--line);stroke-width:2;fill:none}
+[id="01-lab-1"] svg .n1a-ln.hecho{stroke:var(--c-apl);stroke-width:3}
+[id="01-lab-1"] svg .n1a-pkt{fill:var(--warm)}
+[id="01-lab-1"] svg .n1a-luz{stroke:var(--line);stroke-width:1.5}
+[id="01-lab-1"] .n1a-pasos{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+<div class="opciones">
+  <label>Qué le pasa al enlace
+    <select id="n1a-esc">
+      <option value="normal">Un lunes tranquilo: 6,1 Gbps</option>
+      <option value="pico" selected>Hora pico: 9,6 Gbps</option>
+      <option value="cae">El puerto se cae</option>
+      <option value="muda">La OLT deja de responder</option>
+    </select></label>
+</div>
+<div class="ctls">
+  <label class="ctl">Umbral de alarma <output id="n1a-uv">85 %</output><input type="range" id="n1a-u" min="50" max="100" step="1" value="85" aria-label="Umbral de alarma en porcentaje de la capacidad"></label>
+</div>
+<div class="btns">
+  <button type="button" id="n1a-ant">◀ Anterior</button>
+  <button type="button" id="n1a-sig" class="primary">Siguiente pieza ▶</button>
+  <button type="button" id="n1a-ini">Volver al principio</button>
+</div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n1a-svg" viewBox="0 0 640 250" role="img" aria-label="Las seis piezas del NMS en fila, con la pieza actual resaltada y el dato que tiene cada una"></svg></div>
+<div class="readout texto" id="n1a-out" aria-live="polite"></div></div><div class="prose"><p>Lo que el laboratorio muestra con un puerto inventado se puede ver en un sistema de monitoreo real que su proyecto publica para quien quiera mirarlo.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Las piezas de un sistema de monitoreo real</h3></div><p><b>Prometheus</b> es un sistema de monitoreo de código abierto muy usado para servidores y, cada vez más, para redes. Su proyecto mantiene un servidor de demostración público. Vas a mirar sus piezas sin cuenta y sin cambiar nada.</p><ol class="steps"><li><span>Abre <a href="https://prometheus.demo.prometheus.io/targets" target="_blank" rel="noopener">la lista de objetivos del colector</a>. Cada fila es algo que Prometheus vigila: mira la columna de estado (<code>UP</code> o <code>DOWN</code>), cuándo fue la última lectura (<i>Last Scrape</i>) y cuánto tardó (<i>Scrape Duration</i>).</span></li><li><span>Abre <a href="https://prometheus.demo.prometheus.io/alerts" target="_blank" rel="noopener">la lista de alertas</a>. Cada regla dice qué condición vigila; mira cuáles están inactivas (<i>inactive</i>), pendientes (<i>pending</i>) o disparadas (<i>firing</i>).</span></li><li><span>Vuelve a la primera página y cuenta cuántos objetivos hay y cada cuántos segundos se leen.</span></li></ol><p><b>Qué observar:</b> la página de objetivos es el colector: una lista de equipos a los que pregunta cada pocos segundos, con el resultado de la última pregunta. La de alertas es el motor de alarmas: reglas que comparan las medidas con un límite. Casi siempre hay una alerta llamada <code>Watchdog</code> disparada a propósito, para comprobar que la cadena de avisos funciona. Los tableros, las notificaciones y los tickets no están en esta pantalla: Prometheus los deja a otras herramientas, como Grafana para los tableros. La demostración vigila servidores y no una red de operador, pero las piezas son las mismas.</p></div></section>
+<section><h2>El sistema del fabricante (EMS) frente al NMS multimarca</h2><div class="prose"><p>Cada fabricante de OLT, de routers o de equipos de transmisión vende su propio sistema de gestión, que en la industria se llama <b>EMS</b> (<i>Element Management System</i>, sistema de gestión de elementos). El «elemento» es cada equipo de la red. El EMS conoce a fondo los equipos de su marca: cada tarjeta, cada modelo, cada alarma con su nombre exacto, cada parámetro. Con él se configuran los equipos, se cargan versiones de software y se hacen los diagnósticos más profundos. Su límite es evidente: <b>solo ve su marca</b>.</p><p>El <b>NMS multimarca</b> (<i>multivendor</i>) mira la red de otra manera. Habla los protocolos estándar, como SNMP, syslog y las interfaces de programación publicadas, con equipos de cualquier fabricante, y los pone en una sola pantalla. Gana en visión de conjunto: ve que se cayó un router de una marca y que, por eso, diez OLT de otra marca dejaron de responder. Pierde en detalle: lo que el fabricante no publica de forma estándar, tiene que aprenderlo equipo por equipo.</p><div class="tbl"><table><thead><tr><th></th><th>EMS (del fabricante)</th><th>NMS multimarca</th></tr></thead><tbody><tr><td>Qué ve</td><td>Una marca, a fondo</td><td>Toda la red, en lo común</td></tr><tr><td>Qué hace mejor</td><td>Configurar, actualizar, diagnosticar en detalle</td><td>Vigilar, correlacionar entre marcas, medir tendencias</td></tr><tr><td>Cómo habla</td><td>Protocolos propios de la marca, más los estándar</td><td>Protocolos estándar y las interfaces publicadas</td></tr><tr><td>Quién lo usa más</td><td>Especialistas de cada tecnología</td><td>NOC, ingeniería, gerencia</td></tr><tr><td>Ejemplos del mercado</td><td>El sistema de gestión de cada fabricante de OLT o de routers</td><td>Zabbix, LibreNMS, PRTG, Prometheus con Grafana, plataformas comerciales</td></tr></tbody></table></div><p>En casi todos los operadores conviven los dos. El EMS de cada marca le pasa sus alarmas al NMS por una <b>interfaz hacia el norte</b> (<i>northbound interface</i>, NBI), la salida que un sistema ofrece a los sistemas que están «por encima» de él, y el NOC mira todo en el NMS. Cuando hace falta ir al detalle, el especialista abre el EMS de esa marca. El gestor de OLT del capítulo 29 de «Cómo funciona un telco», como SmartOLT o el sistema de cada fabricante, es un caso de EMS para la red de fibra; el curso <a href="https://aaramirez.github.io/olt/temario.html" target="_blank" rel="noopener">OLT: la cabecera de la red de fibra</a> cuenta lo que se vigila dentro de una OLT.</p><p>Con tres sistemas que se parecen tanto, la pregunta del día a día es a cuál ir. Clasifica tú.</p></div><div class="lab" id="01-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>¿EMS, NMS u OSS?</h3></div><p class="hint">Quince tareas reales de un operador de fibra. Para cada una, decide qué sistema la hace: el EMS del fabricante, el NMS multimarca o el OSS. Después de cada respuesta verás por qué. Al final, mira en qué te equivocaste más: casi siempre es en el borde entre mirar y cambiar.</p><style>
+[id="01-lab-2"] .n1b-tarea{font:600 1.02rem/1.4 var(--f-display);color:var(--ink);background:var(--paper);border-radius:8px;padding:12px 14px;min-height:3.2em}
+[id="01-lab-2"] .n1b-num{font:600 .8rem var(--f-mono);color:var(--muted);display:block;margin-bottom:4px}
+[id="01-lab-2"] .n1b-sis button{min-width:7.5em}
+[id="01-lab-2"] .n1b-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+[id="01-lab-2"] .n1b-col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:90px;background:var(--card)}
+[id="01-lab-2"] .n1b-col h4{margin:0 0 6px;font:700 .85rem var(--f-display);color:var(--ink)}
+[id="01-lab-2"] .n1b-col ol{margin:0;padding-left:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px}
+[id="01-lab-2"] .n1b-col li{font:600 .78rem var(--f-mono);border-radius:5px;padding:2px 6px;background:var(--good-soft);color:var(--good)}
+[id="01-lab-2"] .n1b-col li.mal{background:var(--warm-soft);color:var(--warm)}
+@media (max-width:520px){[id="01-lab-2"] .n1b-cols{grid-template-columns:1fr}}
+</style>
+<div class="n1b-tarea" id="n1b-tarea" aria-live="polite"></div>
+<div class="btns n1b-sis" role="group" aria-label="Elige el sistema">
+  <button type="button" data-s="EMS">EMS</button>
+  <button type="button" data-s="NMS">NMS</button>
+  <button type="button" data-s="OSS">OSS</button>
+  <button type="button" id="n1b-sig" class="primary">Siguiente tarea ▶</button>
+  <button type="button" id="n1b-rei">Empezar de nuevo</button>
+</div>
+<div class="readout texto" id="n1b-out" aria-live="polite"></div>
+<div class="n1b-cols">
+  <div class="n1b-col"><h4>EMS · del fabricante</h4><ol id="n1b-EMS"></ol></div>
+  <div class="n1b-col"><h4>NMS · multimarca</h4><ol id="n1b-NMS"></ol></div>
+  <div class="n1b-col"><h4>OSS · operación</h4><ol id="n1b-OSS"></ol></div>
+</div>
+<p class="hint">Cada tarea queda en la columna que elegiste: en verde si acertaste, en rojo si no.</p></div></section>
+<section><h2>Quién lo usa</h2><div class="prose"><p>Un NMS no es una herramienta solo del NOC. Lo abren personas de casi todas las áreas, cada una con su propia vista:</p><ul><li><b>El NOC.</b> Vive en él. Mira la lista de alarmas abiertas, el mapa de la red y los gráficos de los enlaces más cargados. Su pregunta es «¿qué está fallando ahora y a cuántos clientes afecta?».</li><li><b>Soporte técnico.</b> Cuando un caso llega desde atención al cliente, mira el historial del equipo de esa zona: ¿hubo alarmas en la OLT de ese cliente?, ¿se cayó su puerto de fibra a la hora en que llamó?</li><li><b>Ingeniería.</b> Mira tendencias de semanas y meses: qué enlaces se están llenando, qué equipos tienen errores que crecen de a poco, cuándo hay que ampliar. Y es quien define los umbrales y las reglas.</li><li><b>Campo.</b> Los técnicos que reparan en la calle confirman desde el celular que el equipo que acaban de cambiar volvió a responder y que su alarma se despejó.</li><li><b>Gerencia.</b> Mira pocos números: la <b>disponibilidad</b> (<i>availability</i>), el porcentaje del tiempo en que la red funcionó; cuántos incidentes hubo y cuánto tardaron en resolverse.</li></ul></div><div class="ml"><b>En la práctica</b><p>Cada área necesita una vista distinta de los mismos datos, y un buen NMS se configura para eso: el NOC ve alarmas en tiempo real, ingeniería ve tendencias, gerencia ve un resumen mensual. Cuando alguien dice «el NMS no sirve», muchas veces está mirando la vista de otro. La pregunta útil es qué decisión tiene que tomar esa persona y qué número le falta para tomarla; el capítulo 10 enseña a armar tableros con esa idea.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región tenía un NMS que alarmaba por correo. Cada alarma de cada equipo generaba un mensaje, y en una noche mala el buzón del NOC recibía miles. Con el tiempo, el equipo creó una regla en su correo para mandar esos mensajes a una carpeta que nadie abría. Una madrugada, un corte de energía en una central agotó las baterías en cuatro horas sin que nadie lo viera: las alarmas de batería baja estaban en esa carpeta. El arreglo no fue cambiar de herramienta. Fue revisar una por una las reglas de alarma, quitar las que nunca llevaban a una acción, separar los avisos urgentes de los informativos y mandar los urgentes por un canal que despierta a alguien. Las partes 3 y 5 del curso tratan esa disciplina.</p></div></section>
+<section><h2>Fibra Ejemplo y su semana en el NOC</h2><div class="prose"><p>Todo el curso sigue a un mismo operador, inventado: <b>Fibra Ejemplo</b>, el mismo del curso <a href="https://aaramirez.github.io/gestion-remota-de-equipos/temario.html" target="_blank" rel="noopener">Gestión remota de equipos</a>. Sus datos son ficticios y están elegidos para que las cuentas sean fáciles:</p><ul><li><b>Cien mil clientes</b> de <b>FTTH</b> (<i>Fiber To The Home</i>, fibra hasta el hogar) en tres ciudades.</li><li><b>Ocho centrales</b> (también llamadas <b>nodos</b>), los edificios donde viven los equipos: Centro, Norte, Sur, Este, Oeste, Puerto, Lago y Valle. Cada una tiene un router de <b>agregación</b> (<i>aggregation</i>), que junta el tráfico de la central, y unas seis OLT: 48 en total, con unos 3.850 <b>puertos PON</b> (<i>Passive Optical Network</i>, red óptica pasiva), cada uno la salida de fibra que atiende a decenas de casas. La central Norte, con unos 12.500 clientes, atiende el barrio Las Acacias.</li><li><b>Un par de BNG por región</b> (<i>Broadband Network Gateway</i>, puerta de enlace de banda ancha), los equipos que reciben a cada cliente en la red y le dan su dirección y su velocidad: en la central Norte son <code>BNG-NORTE-1</code> y <code>BNG-NORTE-2</code>.</li><li><b>Un centro de datos</b> con los dos routers del <b>core</b> (núcleo de la red), <code>CORE-1</code> y <code>CORE-2</code>, y los servidores de nombres, de <b>RADIUS</b> (<i>Remote Authentication Dial-In User Service</i>, el servidor que autoriza a cada cliente), del <b>ACS</b> (<i>Auto Configuration Server</i>, servidor de autoconfiguración del equipo de la casa) y de gestión, donde vive el NMS.</li><li><b>Unos 250 equipos de red</b> que el NMS vigila uno por uno, entre routers, OLT, <b>switches</b> (conmutadores), servidores y los sistemas de energía de cada central. Sus nombres dicen qué son y dónde están: <code>OLT-NORTE-3</code> es la tercera OLT de la central Norte y <code>AGR-NORTE-1</code>, su router de agregación. Las cien mil <b>ONT</b> (<i>Optical Network Terminal</i>, terminal de red óptica), el equipo de cada casa, el NMS no las vigila una por una: las ve a través de la OLT de su barrio.</li><li><b>Una red de gestión</b> separada de la de los clientes, con direcciones privadas <code>10.10.0.0/16</code>, por la que viajan todas las preguntas y los avisos del NMS.</li><li><b>Un NOC</b> con turnos que cubren las 24 horas. En el curso conocerás a tres personas: <b>Daniela</b>, operadora del turno de noche; <b>Rodrigo</b>, el ingeniero de guardia al que se llama cuando el NOC no alcanza, y <b>Beatriz</b>, jefa de turno, que coordina los incidentes mayores.</li></ul><p>El curso los acompaña durante una semana de su NOC. Cada día trae un problema distinto, y cada problema vuelve en los capítulos que lo explican:</p></div><figure class="fig fig-esquema" id="01-diagrama-5"><div class="lienzo"><svg viewBox="0 0 950 500" style="min-width:760px" role="img" aria-label="Fibra Ejemplo y su semana en el NOC. Arriba, la red en pequeño: el centro de datos con CORE-1, CORE-2, RADIUS, ACS y el NMS, unido a las ocho centrales (Centro, Norte, Sur, Este, Oeste, Puerto, Lago y Valle), cada una con su router de agregación, unas seis OLT y su par de BNG; debajo, unos cien mil clientes FTTH. Cuatro marcas numeradas señalan dónde ocurre cada problema: 1 en la central Norte, 2 en la casa de un cliente, 3 sobre la fibra entre la central Sur y el centro de datos, 4 en la central Lago. Abajo, una línea de tiempo de lunes a viernes: lunes 21:40, el enlace de subida de la OLT-NORTE-3 al 96 %, rendimiento, capítulos 3, 6 y 10; martes 14:05, el último aviso de la ONT de la casa 1203, falla, capítulo 7; miércoles 00:14, el corte de la fibra troncal de la central Sur con más de 3.000 eventos, falla, capítulos 7 y 12; jueves sin novedad; viernes 19:30, un apagón en un barrio de la central Lago con 340 ONT que avisan a la vez, falla, capítulo 7. Rendimiento en azul y fallas en naranja.">
+  <style>.n15-c{font-size:12px}</style>
+
+  
+  <rect x="300" y="12" width="350" height="64" rx="12" class="d-sis" style="fill-opacity:.4"/>
+  <text x="475" y="36" text-anchor="middle" class="t t-b">Centro de datos</text>
+  <text x="475" y="58" text-anchor="middle" class="t t-mono n15-c">CORE-1 · CORE-2 · RADIUS · ACS · NMS</text>
+
+  
+  <g class="ln" style="stroke-width:1.6">
+    <line x1="475" y1="76" x2="62" y2="134"/><line x1="475" y1="76" x2="179" y2="134"/>
+    <line x1="475" y1="76" x2="413" y2="134"/><line x1="475" y1="76" x2="530" y2="134"/>
+    <line x1="475" y1="76" x2="647" y2="134"/><line x1="475" y1="76" x2="764" y2="134"/>
+    <line x1="475" y1="76" x2="881" y2="134"/>
+  </g>
+  <line x1="475" y1="76" x2="296" y2="134" class="ln s-fis" style="stroke-width:3"/>
+  <path d="M378 98 l12 12 m0 -12 l-12 12" class="ln s-warm" style="stroke-width:3"/>
+
+  
+  <g>
+    <rect x="10" y="134" width="104" height="72" rx="9" class="caja"/><text x="62" y="156" text-anchor="middle" class="t t-b">Centro</text>
+    <rect x="127" y="134" width="104" height="72" rx="9" class="c-red" style="stroke-width:2"/><text x="179" y="156" text-anchor="middle" class="t t-b">Norte</text>
+    <rect x="244" y="134" width="104" height="72" rx="9" class="c-fis" style="stroke-width:2"/><text x="296" y="156" text-anchor="middle" class="t t-b">Sur</text>
+    <rect x="361" y="134" width="104" height="72" rx="9" class="caja"/><text x="413" y="156" text-anchor="middle" class="t t-b">Este</text>
+    <rect x="478" y="134" width="104" height="72" rx="9" class="caja"/><text x="530" y="156" text-anchor="middle" class="t t-b">Oeste</text>
+    <rect x="595" y="134" width="104" height="72" rx="9" class="caja"/><text x="647" y="156" text-anchor="middle" class="t t-b">Puerto</text>
+    <rect x="712" y="134" width="104" height="72" rx="9" class="c-fis" style="stroke-width:2"/><text x="764" y="156" text-anchor="middle" class="t t-b">Lago</text>
+    <rect x="829" y="134" width="104" height="72" rx="9" class="caja"/><text x="881" y="156" text-anchor="middle" class="t t-b">Valle</text>
+  </g>
+  <g class="t n15-c t-m" text-anchor="middle">
+    <text x="62" y="176">AGR + 6 OLT</text><text x="62" y="194">2 BNG</text>
+    <text x="179" y="176">AGR + 6 OLT</text><text x="179" y="194">2 BNG</text>
+    <text x="296" y="176">AGR + 6 OLT</text><text x="296" y="194">2 BNG</text>
+    <text x="413" y="176">AGR + 6 OLT</text><text x="413" y="194">2 BNG</text>
+    <text x="530" y="176">AGR + 6 OLT</text><text x="530" y="194">2 BNG</text>
+    <text x="647" y="176">AGR + 6 OLT</text><text x="647" y="194">2 BNG</text>
+    <text x="764" y="176">AGR + 6 OLT</text><text x="764" y="194">2 BNG</text>
+    <text x="881" y="176">AGR + 6 OLT</text><text x="881" y="194">2 BNG</text>
+  </g>
+
+  
+  <rect x="10" y="222" width="923" height="34" rx="9" class="d-casa" style="fill-opacity:.35"/>
+  <text x="471" y="244" text-anchor="middle" class="t n15-c k-casa t-b">unos 100.000 clientes FTTH en tres ciudades · las ONT se ven a través de su OLT</text>
+
+  
+  <g class="t t-b" text-anchor="middle">
+    <circle cx="232" cy="130" r="12" class="c-red"/><text x="232" y="135" class="k-red">1</text>
+    <circle cx="40" cy="239" r="12" class="c-fis"/><text x="40" y="244" class="k-fis">2</text>
+    <circle cx="358" cy="112" r="12" class="c-fis"/><text x="358" y="117" class="k-fis">3</text>
+    <circle cx="817" cy="130" r="12" class="c-fis"/><text x="817" y="135" class="k-fis">4</text>
+  </g>
+
+  
+  <line x1="20" y1="300" x2="930" y2="300" class="ln" style="stroke-width:2"/>
+  <g class="t t-b" text-anchor="middle">
+    <circle cx="100" cy="300" r="5" class="c-red"/><text x="100" y="288">Lunes</text>
+    <circle cx="285" cy="300" r="5" class="c-fis"/><text x="285" y="288">Martes</text>
+    <circle cx="470" cy="300" r="5" class="c-fis"/><text x="470" y="288">Miércoles</text>
+    <circle cx="655" cy="300" r="5" class="caja"/><text x="655" y="288" class="t-m">Jueves</text>
+    <circle cx="840" cy="300" r="5" class="c-fis"/><text x="840" y="288">Viernes</text>
+  </g>
+
+  
+  <rect x="14" y="318" width="172" height="166" rx="10" class="c-red"/>
+  <text x="26" y="342" class="t t-b">1 · 21:40</text>
+  <text x="26" y="364" class="t n15-c">enlace de subida de la</text>
+  <text x="26" y="382" class="t n15-c t-mono">OLT-NORTE-3</text>
+  <text x="26" y="400" class="t n15-c">al 96 %</text>
+  <text x="26" y="430" class="t t-xs t-b k-red">RENDIMIENTO</text>
+  <text x="26" y="452" class="t n15-c t-m">capítulos 3, 6 y 10</text>
+
+  <rect x="199" y="318" width="172" height="166" rx="10" class="c-fis"/>
+  <text x="211" y="342" class="t t-b">2 · 14:05</text>
+  <text x="211" y="364" class="t n15-c">último aviso (dying</text>
+  <text x="211" y="382" class="t n15-c">gasp) de la ONT de</text>
+  <text x="211" y="400" class="t n15-c">la casa 1203</text>
+  <text x="211" y="430" class="t t-xs t-b k-fis">FALLA · 1 CLIENTE</text>
+  <text x="211" y="452" class="t n15-c t-m">capítulo 7</text>
+
+  <rect x="384" y="318" width="172" height="166" rx="10" class="c-fis"/>
+  <text x="396" y="342" class="t t-b">3 · 00:14</text>
+  <text x="396" y="364" class="t n15-c">corte de la troncal</text>
+  <text x="396" y="382" class="t n15-c">Sur–centro de datos:</text>
+  <text x="396" y="400" class="t n15-c">+3.000 eventos</text>
+  <text x="396" y="430" class="t t-xs t-b k-fis">FALLA MASIVA</text>
+  <text x="396" y="452" class="t n15-c t-m">capítulos 7 y 12</text>
+
+  <rect x="569" y="318" width="172" height="166" rx="10" class="caja" style="stroke-dasharray:4 4"/>
+  <text x="581" y="342" class="t t-b t-m">sin novedad</text>
+  <text x="581" y="364" class="t n15-c t-m">un día de rutina:</text>
+  <text x="581" y="382" class="t n15-c t-m">alarmas menores y</text>
+  <text x="581" y="400" class="t n15-c t-m">tickets de siempre</text>
+
+  <rect x="754" y="318" width="180" height="166" rx="10" class="c-fis"/>
+  <text x="766" y="342" class="t t-b">4 · 19:30</text>
+  <text x="766" y="364" class="t n15-c">apagón en un barrio</text>
+  <text x="766" y="382" class="t n15-c">de la central Lago:</text>
+  <text x="766" y="400" class="t n15-c">340 ONT a la vez</text>
+  <text x="766" y="430" class="t t-xs t-b k-fis">¿LUZ O FIBRA?</text>
+  <text x="766" y="452" class="t n15-c t-m">capítulo 7</text>
+</svg></div><figcaption><b>Fibra Ejemplo y su semana en el NOC.</b> Arriba, la red del operador en pequeño: el centro de datos con los dos routers del core, las ocho centrales con su router de agregación y sus OLT, y las casas colgando de cada OLT. Abajo, una línea de tiempo de lunes a viernes con los cuatro problemas de la semana; el número de cada uno marca en el mapa dónde ocurre, y su tarjeta dice qué pasó y qué capítulos lo tratan. El color de cada problema dice qué área de FCAPS toca primero: rendimiento en azul, fallas en naranja.</figcaption></figure><div class="prose"><ul><li><b>Lunes, 21:40.</b> El enlace de subida de la <code>OLT-NORTE-3</code> hacia la <code>AGR-NORTE-1</code> llega al 96 %. Es el problema de rendimiento que abrió este capítulo: SNMP lo mide (capítulo 3), los umbrales lo convierten en alarma (capítulo 6) y la proyección dice cuándo ampliar (capítulo 10).</li><li><b>Martes, 14:05.</b> La ONT de la casa 1203, un cliente que también aparece en el curso de Gestión remota de equipos, manda su <b>último aviso</b> (<i>dying gasp</i>, «último aliento»): el mensaje que una ONT alcanza a mandar cuando se queda sin energía. Un solo cliente, una sola alarma: ¿hay que mandar un técnico?</li><li><b>Miércoles, 00:14.</b> Una retroexcavadora corta el cable de fibra troncal que une la central Sur con el centro de datos, por donde van sus dos enlaces hacia el core. En dos minutos llegan más de 3.000 eventos al NMS: el capítulo 7 los reduce a una causa y el capítulo 12 muestra cómo Beatriz maneja el incidente de punta a punta.</li><li><b>Viernes, 19:30.</b> Se corta la luz en un barrio de la central Lago y 340 ONT de la <code>OLT-LAGO-2</code> avisan a la vez. ¿Es un corte de energía o un corte de fibra? El patrón de los avisos lo dice.</li></ul><p>Si los términos de redes de este capítulo (dirección IP, puerto, router) te resultan nuevos, el curso de <a href="https://aaramirez.github.io/redes-de-computadoras/temario.html" target="_blank" rel="noopener">Redes de computadoras</a> los explica desde cero.</p><p>Lo que te llevas de este capítulo cabe en una frase: <b>el NMS no arregla la red: la hace visible, a tiempo y sin ruido.</b> Visible, porque recoge lo que dicen cientos de equipos que nadie puede ir a mirar. A tiempo, porque avisa antes de que llame el cliente. Y sin ruido, porque de nada sirve ver todo si lo importante queda enterrado entre mil avisos que no piden nada.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué hace un NMS y qué no hace?</summary><p>Recoge lo que dicen los equipos, guarda los históricos, compara con umbrales, alarma y avisa a las personas. No configura equipos ni da de alta clientes: eso es del OSS, del sistema del fabricante o de una persona.</p></details><details><summary>¿Cuáles son las seis piezas de un NMS?</summary><p>Los colectores, la base de datos (series de tiempo, eventos e inventario), el motor de alarmas, los tableros, las notificaciones y la integración con los tickets.</p></details><details><summary>¿De qué áreas de FCAPS es dueño el NMS y quién se ocupa de las otras?</summary><p>De las fallas y el rendimiento. La configuración y la activación son del OSS, la contabilidad del BSS y la seguridad se reparte entre el control de acceso y el centro de seguridad.</p></details><details><summary>¿Por qué el colector necesita dos lecturas para saber el tráfico de un puerto?</summary><p>Porque el equipo solo cuenta bytes acumulados desde que se encendió. El tráfico es la diferencia entre dos lecturas, por 8, dividida por los segundos entre ellas.</p></details><details><summary>¿Qué gana un operador con un NMS multimarca si ya tiene el EMS de cada fabricante?</summary><p>Una sola vista de toda la red, que permite ver que la falla de un equipo de una marca explica las alarmas de equipos de otra. El EMS sigue siendo el lugar para configurar y diagnosticar a fondo.</p></details><details><summary>Un enlace llega al 96 % de su capacidad un lunes a la noche. ¿Qué área de FCAPS es y quién lo detecta?</summary><p>Rendimiento. Lo detecta el NMS al leer el contador del puerto y compararlo con el umbral, antes de que los clientes llamen.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es una base de datos de series de tiempo y en qué se diferencia de una base de datos de tablas, como la de una planilla de clientes?<small>Pista: busca «time series database» y «base de datos relacional».</small></li><li>¿Qué capas propone el modelo TMN de la UIT y en cuál de ellas cae un EMS?<small>Pista: busca «Telecommunications Management Network M.3010 capas».</small></li><li>¿Qué formatos usan los sistemas de los fabricantes para entregar sus alarmas a otros sistemas por la interfaz hacia el norte?<small>Pista: busca «EMS northbound interface CORBA SNMP REST alarm».</small></li><li>¿Por qué muchos equipos y servidores de Internet no responden al ping, y qué otras formas hay de saber si están vivos?</li><li>¿Qué es eTOM, del TM Forum, y cómo reparte los procesos de un operador entre «operaciones» y «negocio»?<small>Pista: busca «TM Forum eTOM business process framework».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://aaramirez.github.io/telco/27-gestion-de-red.html" target="_blank" rel="noopener">Gestión de red, capítulo 27 de Cómo funciona un telco <small>lectura</small></a><a class="vid" href="https://aaramirez.github.io/telco/31-el-noc.html" target="_blank" rel="noopener">El NOC, capítulo 31 de Cómo funciona un telco <small>lectura</small></a><a class="vid" href="https://www.itu.int/rec/T-REC-M.3400" target="_blank" rel="noopener">UIT-T M.3400: funciones de gestión de la TMN (inglés) <small>norma</small></a><a class="vid" href="https://en.wikipedia.org/wiki/FCAPS" target="_blank" rel="noopener">FCAPS (Wikipedia, inglés) <small>lectura</small></a><a class="vid" href="https://prometheus.demo.prometheus.io/targets" target="_blank" rel="noopener">Servidor de demostración de Prometheus <small>herramienta</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const CAP=10, P0=482117300000000;
+  const f=(x,d)=>x.toLocaleString('es',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
+  const PZ=[['Colector','pregunta y escucha'],['Base de datos','guarda'],['Motor','de alarmas'],['Tableros','muestran'],['Notificaciones','avisan'],['Tickets','registran']];
+  let paso=0;
+  function historia(){
+    const esc=$('#n1a-esc').value, u=+$('#n1a-u').value;
+    $('#n1a-uv').textContent=u+' %';
+    const H=[];
+    if(esc==='normal'||esc==='pico'){
+      const g=esc==='normal'?6.1:9.6, pct=g/CAP*100, d=g*1e9*300/8, sobre=pct>u;
+      const sev=pct>=u+10?'CRÍTICA':'MAYOR';
+      H.push({d:f(g,1)+' Gbps',t:'21:40:00',c:'El colector pidió por SNMP el contador de bytes del enlace a las 21:35 ('+f(P0)+') y otra vez a las 21:40 ('+f(P0+d)+'). La diferencia son '+f(d/1e9)+' mil millones de bytes; por 8 y dividido por 300 segundos: '+f(g,1)+' Gbps.'});
+      H.push({d:'21:40 · '+f(g,1),t:'21:40:01',c:'La base de datos guarda una fila más en la serie de tiempo del enlace: «OLT-NORTE-3 → AGR-NORTE-1, 21:40, '+f(g,1)+' Gbps». Aunque nadie la mire, queda para el gráfico del mes y para la proyección de capacidad.'});
+      H.push({d:f(pct,0)+' % '+(sobre?'> ':'≤ ')+u+' %',t:'21:40:02',warn:sobre,c:sobre?'El motor compara '+f(pct,0)+' % con el umbral de '+u+' % y lo supera: abre una alarma '+sev+' «enlace de subida saturado». '+(sev==='CRÍTICA'?'Pasa el umbral por 10 puntos o más, así que la marca como crítica.':'Está por encima, pero a menos de 10 puntos: mayor.'):'El motor compara '+f(pct,0)+' % con el umbral de '+u+' %. No lo supera: no hay alarma. El dato sigue guardado, pero nadie recibe un aviso.'});
+      H.push({d:sobre?'naranja':'verde',t:'21:40:02',warn:sobre,c:sobre?'En la pantalla grande del NOC el enlace pasa de verde a naranja y aparece en la lista de alarmas abiertas. Daniela lo ve sin que nadie llame.':'El tablero muestra el enlace en verde. Si alguien abre el gráfico, ve la curva; si no, el dato pasa sin ruido.'});
+      H.push({d:sobre?'1 mensaje':'nada',t:sobre?'21:40:05':'—',warn:sobre,c:sobre?'Sale un mensaje al chat del NOC. Con severidad '+sev.toLowerCase()+' y fuera del horario de oficina, la regla también avisa a Rodrigo, el ingeniero de guardia.':'Sin alarma no sale ningún aviso. Así debe ser: despertar a alguien por un enlace al '+f(pct,0)+' % sería ruido.'});
+      H.push({d:sobre?'ticket abierto':'nada',t:sobre?'21:40:06':'—',warn:sobre,c:sobre?'El NMS abre un ticket por la API de la mesa de incidentes, con el equipo, el enlace, el valor y el gráfico adjunto. Desde aquí, el problema tiene un dueño y un plazo.':'Ningún ticket. '+(u<61?'':'Prueba a bajar el umbral por debajo del '+f(pct,0)+' %: verás que la historia cambia en el paso del motor.')});
+    }else if(esc==='cae'){
+      H.push({d:'trap linkDown',t:'21:40:00',c:'Esta vez no hace falta esperar la próxima pregunta: la OLT manda sola un aviso SNMP (trap) «linkDown» por el puerto de subida, y el colector de avisos lo recibe en menos de un segundo. En la siguiente ronda de sondeo, el contador además deja de crecer.'});
+      H.push({d:'evento',t:'21:40:00',c:'La base guarda un evento: «21:40:00, OLT-NORTE-3, puerto de subida, linkDown». La serie de tiempo del tráfico queda en cero desde ahí.'});
+      H.push({d:'CRÍTICA',t:'21:40:01',warn:true,c:'El motor tiene una regla para este evento: un enlace de subida caído deja sin servicio a toda la OLT. Alarma CRÍTICA, sin importar el umbral de tráfico ('+u+' %), que aquí no juega.'});
+      H.push({d:'rojo',t:'21:40:01',warn:true,c:'El enlace y la OLT pasan a rojo en el mapa. Las ONT que cuelgan de ella también quedan sin servicio, pero el tablero las muestra como consecuencia, no como cientos de alarmas sueltas (correlación, capítulo 7).'});
+      H.push({d:'llamada',t:'21:40:03',warn:true,c:'Una alarma crítica fuera de horario dispara una llamada al celular de Rodrigo, además del chat del NOC.'});
+      H.push({d:'ticket abierto',t:'21:40:04',warn:true,c:'Se abre un ticket de prioridad alta. Si los clientes llaman, sus casos se cuelgan de este ticket (capítulo 11).'});
+    }else{
+      H.push({d:'sin respuesta',t:'21:40:00',c:'El colector pregunta y no recibe nada. Espera, reintenta dos veces más y nada. Una OLT que se apagó o que quedó aislada no manda ningún aviso: el silencio es el dato.'});
+      H.push({d:'evento',t:'21:40:30',c:'La base guarda «OLT-NORTE-3 no responde» y un hueco en todas sus series de tiempo. Un hueco no es un cero: no se sabe qué pasó en ese rato.'});
+      H.push({d:'CRÍTICA',t:'21:41:00',warn:true,c:'El motor abre una alarma CRÍTICA «equipo inalcanzable». Antes de culpar a la OLT, mira el mapa: si la AGR-NORTE-1 tampoco responde, la causa está más arriba (capítulos 2 y 7).'});
+      H.push({d:'gris / rojo',t:'21:41:00',warn:true,c:'El tablero pinta la OLT en rojo y sus datos en gris: no hay medidas nuevas. El umbral de tráfico ('+u+' %) no sirve sin datos.'});
+      H.push({d:'llamada',t:'21:41:02',warn:true,c:'Llamada a la guardia. Este camino tarda más que el del puerto caído: hay que esperar los reintentos para no alarmar por una pregunta perdida.'});
+      H.push({d:'ticket abierto',t:'21:41:03',warn:true,c:'Ticket de prioridad alta. El diagnóstico empieza por la pregunta de siempre: ¿es la OLT, la energía de la central o el camino hasta ella?'});
+    }
+    return H;
+  }
+  function dibujar(H){
+    const muda=$('#n1a-esc').value==='muda';
+    let h='<rect x="20" y="16" width="130" height="40" rx="8" class="n1a-caja'+(muda?' mudo':'')+'"/><text x="85" y="41" text-anchor="middle" class="n1a-dato">OLT-NORTE-3</text>';
+    h+='<path d="M85 56 V84" class="n1a-ln hecho"/>';
+    PZ.forEach((p,i)=>{
+      const col=i%3, fila=Math.floor(i/3), x=20+col*210, y=88+fila*82;
+      const cls='n1a-caja'+(i===paso?' act':i<paso?' hecho':'');
+      h+='<rect x="'+x+'" y="'+y+'" width="180" height="66" rx="10" class="'+cls+'"/>'+
+        '<text x="'+(x+12)+'" y="'+(y+22)+'" class="n1a-t">'+(i+1)+'. '+p[0]+'</text>'+
+        '<text x="'+(x+12)+'" y="'+(y+40)+'" class="n1a-s">'+p[1]+'</text>'+
+        (i<=paso?'<text x="'+(x+12)+'" y="'+(y+58)+'" class="n1a-dato">'+H[i].d+'</text>':'');
+      if(i<5){
+        let d;
+        if(col<2) d='M'+(x+180)+' '+(y+33)+' H'+(x+210);
+        else d='M'+(x+90)+' '+(y+66)+' V'+(y+74)+' H'+(20+90)+' V'+(y+82);
+        h+='<path d="'+d+'" class="n1a-ln'+(i<paso?' hecho':'')+'"/>';
+      }
+    });
+    const col=paso%3, fila=Math.floor(paso/3);
+    h+='<circle cx="'+(20+col*210+168)+'" cy="'+(88+fila*82+14)+'" r="6" class="n1a-pkt"/>';
+    $('#n1a-svg').innerHTML=h;
+  }
+  function mostrar(){
+    const H=historia();
+    paso=Math.max(0,Math.min(paso,5));
+    dibujar(H);
+    const m=H[paso];
+    $('#n1a-out').innerHTML='<span class="'+(m.warn?'warn':'big')+'">Pieza '+(paso+1)+' de 6 · '+PZ[paso][0]+' · '+m.t+'</span><span>'+m.c+'</span>';
+    $('#n1a-ant').disabled=paso===0;$('#n1a-sig').disabled=paso===5;
+  }
+  $('#n1a-sig').addEventListener('click',()=>{paso++;mostrar();});
+  $('#n1a-ant').addEventListener('click',()=>{paso--;mostrar();});
+  $('#n1a-ini').addEventListener('click',()=>{paso=0;mostrar();});
+  $('#n1a-esc').addEventListener('change',()=>{paso=0;mostrar();});
+  $('#n1a-u').addEventListener('input',mostrar);
+  mostrar();
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const T=[
+    ['Ver en un mapa qué centrales tienen alarmas abiertas en este momento','NMS','m','Mirar el estado de toda la red, de todas las marcas, en una sola pantalla es el trabajo central del NMS.'],
+    ['Cargar una versión nueva de software en las seis OLT de la central Norte','EMS','c','Actualizar el software de un equipo es cambiarlo, y cada marca lo hace con su propio procedimiento: es tarea del sistema del fabricante.'],
+    ['Dar de alta la ONT de un cliente nuevo con su plan «Hogar 500»','OSS','c','Una activación nace de una orden de servicio. El OSS la recibe, reserva los recursos y le ordena a la OLT (directamente o a través del EMS) que configure la ONT.'],
+    ['Graficar el tráfico del enlace OLT-NORTE-3 → AGR-NORTE-1 del último mes','NMS','m','Las series de tiempo de rendimiento viven en el NMS. Es lo que mira ingeniería para decidir cuándo ampliar.'],
+    ['Leer el detalle de una alarma propia de una tarjeta de OLT de la marca A, con su código del fabricante','EMS','m','Es mirar, pero a un nivel de detalle que solo conoce la marca. El NMS recibe un resumen; el código exacto y su manual están en el EMS.'],
+    ['Darse cuenta de que se cayó un router de agregación y de que por eso seis OLT de otra marca dejaron de responder','NMS','m','Relacionar equipos de marcas distintas es justo lo que un EMS no puede hacer, porque solo ve la suya. Es correlación en el NMS.'],
+    ['Llevar el inventario oficial: qué puerto PON y qué caja NAP tiene asignados cada cliente','OSS','c','El NMS descubre lo que responde, pero el inventario oficial, con la planta pasiva y las asignaciones, es del OSS.'],
+    ['Llamar al celular del ingeniero de guardia cuando cae un enlace troncal','NMS','m','Notificar a la persona correcta según la severidad y la hora es una pieza del NMS (capítulo 8).'],
+    ['Cambiar el plan de un cliente de 200 a 500 Mbps','OSS','c','Un cambio de plan es una orden de servicio: el OSS la reparte a la red y a los sistemas del cliente. El NMS, a lo sumo, verá después el tráfico nuevo.'],
+    ['Ajustar en detalle un parámetro del módulo óptico de una tarjeta de OLT','EMS','c','Configurar a fondo un equipo de una marca es tarea de su sistema de gestión.'],
+    ['Medir la disponibilidad de la red del mes para el informe de gerencia','NMS','m','La disponibilidad sale de los registros de fallas y de las medidas del NMS. El reporte contractual a cada cliente es del OSS, pero el dato nace aquí.'],
+    ['Recibir una orden de servicio desde ventas y repartirla a los sistemas que la cumplen','OSS','c','Orquestar órdenes es el corazón del OSS.'],
+    ['Notar que la temperatura de una OLT sube un poco todas las tardes desde hace un mes','NMS','m','El EMS también ve la temperatura, pero la tendencia de semanas con su umbral y su historial es rendimiento: NMS.'],
+    ['Ver el estado interno de una ONT que no logra registrarse en su puerto PON','EMS','m','Es un diagnóstico profundo dentro de la OLT de una marca: el lugar es el EMS (o la consola del equipo).'],
+    ['Abrir un ticket automático cuando una alarma crítica dura más de cinco minutos','NMS','m','La integración del motor de alarmas con la mesa de tickets es la sexta pieza del NMS.']
+  ];
+  let i=0, resp=[];
+  function pintar(){
+    ['EMS','NMS','OSS'].forEach(s=>{$('#n1b-'+s).innerHTML=resp.map((r,k)=>r&&r.e===s?'<li class="'+(r.ok?'':'mal')+'" title="'+T[k][0].replace(/"/g,'')+'">'+(k+1)+'</li>':'').join('');});
+  }
+  function mostrar(){
+    const fin=i>=T.length;
+    document.querySelectorAll('#n1b-tarea ~ .n1b-sis button[data-s]').forEach(b=>{b.disabled=fin||!!resp[i];b.setAttribute('aria-pressed',resp[i]&&resp[i].e===b.dataset.s?'true':'false');});
+    $('#n1b-sig').disabled=fin||!resp[i];
+    if(fin){
+      const ok=resp.filter(r=>r.ok).length, mm=resp.filter((r,k)=>!r.ok&&T[k][2]==='m').length, mc=resp.filter((r,k)=>!r.ok&&T[k][2]==='c').length;
+      $('#n1b-tarea').innerHTML='<span class="n1b-num">Terminaste</span>'+ok+' de '+T.length+' bien clasificadas.';
+      $('#n1b-out').innerHTML='<span class="'+(ok>=12?'ok':'warn')+'">'+ok+' aciertos · '+(T.length-ok)+' errores</span>'+
+        '<span>Errores en tareas de mirar: '+mm+' · en tareas de cambiar: '+mc+'.</span>'+
+        '<span>'+(mm+mc===0?'Sin errores: tienes clara la regla «el NMS mira y avisa; los cambios los hace el OSS o el EMS».':mc>=mm?'Te costó más el lado de cambiar: recuerda que el NMS no configura; las activaciones nacen en el OSS y el detalle de cada marca está en el EMS.':'Te costó más el lado de mirar: el EMS también mira, pero solo su marca y a fondo; la vista de toda la red, las tendencias y los avisos son del NMS.')+'</span>';
+      pintar();return;
+    }
+    $('#n1b-tarea').innerHTML='<span class="n1b-num">Tarea '+(i+1)+' de '+T.length+'</span>'+T[i][0];
+    if(!resp[i]) $('#n1b-out').innerHTML='<span>¿Qué sistema la hace? Elige EMS, NMS u OSS.</span>';
+    pintar();
+  }
+  document.querySelectorAll('[id="01-lab-2"] button[data-s]').forEach(b=>b.addEventListener('click',()=>{
+    if(i>=T.length||resp[i])return;
+    const e=b.dataset.s, ok=e===T[i][1];
+    resp[i]={e,ok};
+    $('#n1b-out').innerHTML='<span class="'+(ok?'ok':'warn')+'">'+(ok?'Bien: ':'No: ')+'la hace el '+T[i][1]+(ok?'':' (elegiste '+e+')')+' · '+(T[i][2]==='m'?'es mirar':'es cambiar')+'</span><span>'+T[i][3]+'</span>';
+    mostrar();
+  }));
+  $('#n1b-sig').addEventListener('click',()=>{i++;mostrar();});
+  $('#n1b-rei').addEventListener('click',()=>{i=0;resp=[];mostrar();});
+  mostrar();
+})();
+</script>
+</body>
+</html>

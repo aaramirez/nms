@@ -38,7 +38,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <section>
   <h2>Cómo usar este curso</h2>
   <div class="prose">
-    <p><b>Estado.</b> El curso está en preparación. La <a href="temario.html">tabla de contenido</a> ya tiene los 13 capítulos con sus secciones y sus laboratorios, y está en revisión.</p>
+    <p><b>Estado.</b> Curso completo: los 13 capítulos tienen sus laboratorios, diagramas y prácticas. Empieza por la <a href="temario.html">tabla de contenido</a> o por el primer capítulo.</p>
     <p><b>Para quién es.</b> Cualquier persona de un operador de telecomunicaciones: NOC, soporte, atención al cliente, campo, sistemas, red o gerencia. No hace falta formación técnica: cada idea empieza con una analogía y la sigla llega después. Conviene haber leído los capítulos de la parte «Gestionar la red» de «Cómo funciona un telco», que presentan FCAPS, SNMP y el NOC; aquí se explican a fondo.</p>
     <p><b>Cómo está hecho.</b> Un operador FTTH ficticio de la región recorre todo el curso, con una semana en su NOC: un enlace que se satura, una ONT que avisa que se quedó sin energía, un corte de fibra troncal a medianoche y un apagón en una zona. Los laboratorios corren en la página: recorres una MIB, calculas tráfico entre dos lecturas, ajustas umbrales, reduces una tormenta de alarmas a su causa y manejas un incidente mayor de punta a punta. Las herramientas del mercado (Zabbix, LibreNMS, Prometheus, Grafana y otras) aparecen solo como ejemplos, y las prácticas usan software libre en tu propia computadora.</p>
   </div>
@@ -52,39 +52,39 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 <details class="stage" id="parte-1" open><summary><h2><span class="pn">Parte 1</span> Ver la red</h2><span class="cuenta" data-etapa-cuenta="1"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="que-es-un-nms"><span class="n">01</span><b>Ver una red que no se ve: qué es un NMS</b><p>Las piezas de un sistema de gestión de red, quién lo usa y qué parte del trabajo es suya y cuál es de otros sistemas.</p></div>
-    <div class="mod soon" data-id="descubrimiento-y-topologia"><span class="n">02</span><b>Descubrimiento y topología: el mapa que se dibuja solo</b><p>Encontrar los equipos, saber qué son y cómo se conectan, para luego saber qué depende de qué.</p></div>
+    <a class="mod" data-id="que-es-un-nms" href="01-que-es-un-nms.html"><span class="n">01</span><b>Ver una red que no se ve: qué es un NMS</b><p>Las piezas de un sistema de gestión de red, quién lo usa y qué parte del trabajo es suya y cuál es de otros sistemas.</p></a>
+    <a class="mod" data-id="descubrimiento-y-topologia" href="02-descubrimiento-y-topologia.html"><span class="n">02</span><b>Descubrimiento y topología: el mapa que se dibuja solo</b><p>Encontrar los equipos, saber qué son y cómo se conectan, para luego saber qué depende de qué.</p></a>
   </div>
 </details>
 
 <details class="stage" id="parte-2" open><summary><h2><span class="pn">Parte 2</span> Cómo hablan los equipos</h2><span class="cuenta" data-etapa-cuenta="2"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="snmp"><span class="n">03</span><b>SNMP a fondo: preguntar, contar y recibir avisos</b><p>El protocolo más usado para vigilar equipos: el árbol de la MIB, los contadores, las consultas y los avisos.</p></div>
-    <div class="mod soon" data-id="syslog-y-eventos"><span class="n">04</span><b>Syslog y eventos: el diario de cada equipo</b><p>Los mensajes que escribe cada equipo, cómo se juntan en un solo lugar y cómo se convierten en eventos útiles.</p></div>
-    <div class="mod soon" data-id="telemetria"><span class="n">05</span><b>Telemetría y flujos: cuando el equipo empuja los datos</b><p>Por qué preguntar cada cinco minutos ya no alcanza, cómo se suscribe uno a los datos y cómo se ve quién usa cada enlace.</p></div>
+    <a class="mod" data-id="snmp" href="03-snmp.html"><span class="n">03</span><b>SNMP a fondo: preguntar, contar y recibir avisos</b><p>El protocolo más usado para vigilar equipos: el árbol de la MIB, los contadores, las consultas y los avisos.</p></a>
+    <a class="mod" data-id="syslog-y-eventos" href="04-syslog-y-eventos.html"><span class="n">04</span><b>Syslog y eventos: el diario de cada equipo</b><p>Los mensajes que escribe cada equipo, cómo se juntan en un solo lugar y cómo se convierten en eventos útiles.</p></a>
+    <a class="mod" data-id="telemetria" href="05-telemetria.html"><span class="n">05</span><b>Telemetría y flujos: cuando el equipo empuja los datos</b><p>Por qué preguntar cada cinco minutos ya no alcanza, cómo se suscribe uno a los datos y cómo se ve quién usa cada enlace.</p></a>
   </div>
 </details>
 
 <details class="stage" id="parte-3" open><summary><h2><span class="pn">Parte 3</span> Alarmas</h2><span class="cuenta" data-etapa-cuenta="3"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="alarmas"><span class="n">06</span><b>Alarmas: eventos, severidades y ciclo de vida</b><p>Qué convierte un evento en una alarma, cómo se gradúa su gravedad y cómo se evita que el ruido tape lo importante.</p></div>
-    <div class="mod soon" data-id="correlacion"><span class="n">07</span><b>Correlación y causa raíz: de mil alarmas a una</b><p>Agrupar alarmas por topología, tiempo y patrón para encontrar la causa y saber a cuántos clientes afecta.</p></div>
-    <div class="mod soon" data-id="notificaciones-y-guardias"><span class="n">08</span><b>Notificar a la persona correcta: escalamiento y guardias</b><p>Quién se entera de cada alarma, por qué canal, en cuánto tiempo y qué pasa si nadie responde.</p></div>
+    <a class="mod" data-id="alarmas" href="06-alarmas.html"><span class="n">06</span><b>Alarmas: eventos, severidades y ciclo de vida</b><p>Qué convierte un evento en una alarma, cómo se gradúa su gravedad y cómo se evita que el ruido tape lo importante.</p></a>
+    <a class="mod" data-id="correlacion" href="07-correlacion.html"><span class="n">07</span><b>Correlación y causa raíz: de mil alarmas a una</b><p>Agrupar alarmas por topología, tiempo y patrón para encontrar la causa y saber a cuántos clientes afecta.</p></a>
+    <a class="mod" data-id="notificaciones-y-guardias" href="08-notificaciones-y-guardias.html"><span class="n">08</span><b>Notificar a la persona correcta: escalamiento y guardias</b><p>Quién se entera de cada alarma, por qué canal, en cuánto tiempo y qué pasa si nadie responde.</p></a>
   </div>
 </details>
 
 <details class="stage" id="parte-4" open><summary><h2><span class="pn">Parte 4</span> Rendimiento y capacidad</h2><span class="cuenta" data-etapa-cuenta="4"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="rendimiento"><span class="n">09</span><b>Rendimiento: indicadores, tendencias y línea base</b><p>Utilización, errores, pérdida, latencia y potencia óptica: qué medir, cómo resumirlo y cómo ver lo que se está degradando.</p></div>
-    <div class="mod soon" data-id="capacidad-y-tableros"><span class="n">10</span><b>Capacidad y tableros: decidir con datos</b><p>Proyectar cuándo se llena un enlace o un puerto PON y armar tableros que cada audiencia entienda.</p></div>
+    <a class="mod" data-id="rendimiento" href="09-rendimiento.html"><span class="n">09</span><b>Rendimiento: indicadores, tendencias y línea base</b><p>Utilización, errores, pérdida, latencia y potencia óptica: qué medir, cómo resumirlo y cómo ver lo que se está degradando.</p></a>
+    <a class="mod" data-id="capacidad-y-tableros" href="10-capacidad-y-tableros.html"><span class="n">10</span><b>Capacidad y tableros: decidir con datos</b><p>Proyectar cuándo se llena un enlace o un puerto PON y armar tableros que cada audiencia entienda.</p></a>
   </div>
 </details>
 
 <details class="stage" id="parte-5" open><summary><h2><span class="pn">Parte 5</span> El NOC</h2><span class="cuenta" data-etapa-cuenta="5"></span></summary>
   <div class="mods">
-    <div class="mod soon" data-id="tickets"><span class="n">11</span><b>El ticket: del aviso a la solución</b><p>Incidente, problema y cambio: cómo nace un ticket, cómo se agrupan los de un corte masivo y cómo se cierra con su causa.</p></div>
-    <div class="mod soon" data-id="el-noc"><span class="n">12</span><b>El NOC por dentro: turnos, procedimientos y comunicación</b><p>Cómo se organiza un centro de operaciones de red, cómo se maneja un incidente mayor y cómo se aprende de cada uno.</p></div>
-    <div class="mod soon" data-id="plataformas-nms"><span class="n">13</span><b>Plataformas NMS: elegir, desplegar y automatizar</b><p>Código abierto o comercial, colectores distribuidos, escala, quién vigila al vigilante y las respuestas automáticas.</p></div>
+    <a class="mod" data-id="tickets" href="11-tickets.html"><span class="n">11</span><b>El ticket: del aviso a la solución</b><p>Incidente, problema y cambio: cómo nace un ticket, cómo se agrupan los de un corte masivo y cómo se cierra con su causa.</p></a>
+    <a class="mod" data-id="el-noc" href="12-el-noc.html"><span class="n">12</span><b>El NOC por dentro: turnos, procedimientos y comunicación</b><p>Cómo se organiza un centro de operaciones de red, cómo se maneja un incidente mayor y cómo se aprende de cada uno.</p></a>
+    <a class="mod" data-id="plataformas-nms" href="13-plataformas-nms.html"><span class="n">13</span><b>Plataformas NMS: elegir, desplegar y automatizar</b><p>Código abierto o comercial, colectores distribuidos, escala, quién vigila al vigilante y las respuestas automáticas.</p></a>
   </div>
 </details>
 

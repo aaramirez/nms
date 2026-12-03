@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Correlación · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="correlacion">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 07 DE 13</span><h1>Correlación y causa raíz: de mil alarmas a una</h1><p class="lede">Cuando se corta una fibra troncal, al NMS no le llega una alarma: le llegan miles de eventos, casi todos síntomas. Este capítulo muestra cómo se agrupan por topología, por tiempo y por patrón hasta quedar en una sola causa, cómo se distingue un apagón de un corte de fibra y cómo se calcula a quién afecta.</p></header>
+<section><div class="prose"><p>Es miércoles, son las 00:14:03. En una avenida del sur de la ciudad, una retroexcavadora que trabaja de noche para no cortar el tránsito engancha un ducto y arranca el cable de fibra que une la central Sur con el centro de datos de Fibra Ejemplo. Dentro de ese cable viajan los dos enlaces que conectan el router de agregación de la central, <code>AGR-SUR-1</code>, con los dos routers del core, <code>CORE-1</code> y <code>CORE-2</code>.</p><p>En el NOC, Daniela ve cómo la lista de alarmas se llena. En el primer minuto entran más de mil quinientos eventos; a las 00:16, más de tres mil. Hay traps de los routers del core, equipos que no contestan, puertos sin datos, pruebas de servicio que fallan, avisos del servidor de autenticación. Leídos uno por uno, son trescientas alarmas distintas. Pero no son trescientos problemas: es <b>uno</b>.</p><p>Este capítulo explica cómo el NMS llega de esos tres mil eventos a una frase: «corte de la troncal Sur–centro de datos; afecta a toda la central Sur». A ese trabajo se le llama <b>correlación</b> (<i>correlation</i>). Lo que pasa después con esa frase (a quién se llama, qué se comunica, cómo se repara) es el incidente mayor del capítulo 12. Aquí nos quedamos en el diagnóstico.</p></div></section>
+<section><h2>La tormenta de alarmas: un corte, cientos de avisos</h2><div class="analogia"><b>Imagínalo así</b><p>Cuando se corta la luz en un edificio, no suena un solo aviso. Suena la alarma del ascensor detenido, la del portón que no abre, la de cada heladera que se calienta, el detector de humo que se queda sin red, y cada vecino llama al portero. El portero que atiende cada llamada por separado pasa la noche corriendo. El que mira el tablero de entrada ve una sola cosa: se cayó la acometida eléctrica del edificio. Todo lo demás son consecuencias.</p></div><div class="prose"><p>A una avalancha de alarmas con una misma causa se le llama <b>tormenta de alarmas</b> (<i>alarm storm</i>). La del miércoles tiene una particularidad que conviene entender bien: <b>casi ninguno de los equipos afectados habla</b>. Los de la central Sur siguen encendidos y funcionando, pero quedaron aislados: sus traps y sus mensajes de syslog no tienen por dónde llegar al NMS, porque la <b>red de gestión</b> (<code>10.10.0.0/16</code>) viaja por la misma troncal que se cortó. El NMS se entera de cuatro maneras:</p><ul><li><b>Lo que dicen los vecinos vivos.</b> <code>CORE-1</code> y <code>CORE-2</code>, del lado del centro de datos, ven caer sus puertos hacia la central Sur y lo avisan con traps (<code>linkDown</code>), con alarmas de <b>pérdida de señal óptica</b> en el transceptor y con mensajes de syslog de su protocolo de rutas, que pierde a su vecino. Como sus protocolos reintentan, repiten los mensajes.</li><li><b>El silencio de los aislados.</b> El NMS deja de recibir respuestas de los doce equipos que vigila en la central Sur: el <code>AGR-SUR-1</code>, los dos BNG (<code>BNG-SUR-1</code> y <code>BNG-SUR-2</code>), las seis OLT (<code>OLT-SUR-1</code> a <code>OLT-SUR-6</code>), el conmutador de gestión, la planta de energía y el sensor de ambiente. Cada equipo que no contesta el ping ni el SNMP es un evento, y cada métrica que se queda sin dato, otro.</li><li><b>Las pruebas de servicio.</b> El NMS hace cada minuto pruebas desde el centro de datos hacia algunos clientes de prueba en cada central (una consulta de nombres, una descarga corta). Las de la central Sur empiezan a fallar.</li><li><b>Los servidores que extrañan a alguien.</b> El servidor de autenticación (RADIUS) deja de recibir mensajes de los BNG de la central Sur y lo avisa.</li></ul></div><figure class="fig fig-comparacion" id="07-diagrama-1"><div class="lienzo"><svg viewBox="0 0 960 400" style="min-width:760px" role="img" aria-label="Eventos que llegan al NMS cada diez segundos entre las 00:14:00 y las 00:16:00 del miércoles, apilados por origen. Las traps y el syslog de los routers del core llegan primero, desde las 00:14:10. Los equipos sin respuesta y las métricas sin dato llegan después, en dos olas que coinciden con los ciclos de sondeo de un minuto. En total, 3.214 eventos, que se convierten en 302 alarmas.">
+<line x1="70" y1="330" x2="690" y2="330" class="ln ln-d" style="stroke:var(--line)"/><text x="62" y="334" text-anchor="end" class="t t-s t-m">0</text>
+<line x1="70" y1="268" x2="690" y2="268" class="ln ln-d" style="stroke:var(--line)"/><text x="62" y="272" text-anchor="end" class="t t-s t-m">200</text>
+<line x1="70" y1="205" x2="690" y2="205" class="ln ln-d" style="stroke:var(--line)"/><text x="62" y="209" text-anchor="end" class="t t-s t-m">400</text>
+<line x1="70" y1="142" x2="690" y2="142" class="ln ln-d" style="stroke:var(--line)"/><text x="62" y="146" text-anchor="end" class="t t-s t-m">600</text>
+<line x1="70" y1="80" x2="690" y2="80" class="ln ln-d" style="stroke:var(--line)"/><text x="62" y="84" text-anchor="end" class="t t-s t-m">800</text>
+<rect x="80" y="328.0" width="36" height="2.0" style="fill:var(--warm);fill-opacity:.75"/>
+<text x="98" y="322" text-anchor="middle" class="t t-xs t-m">6</text>
+<text x="98" y="348" text-anchor="middle" class="t t-s t-m">00:14:00</text>
+<rect x="130" y="311.9" width="36" height="18.1" style="fill:var(--warm);fill-opacity:.75"/>
+<text x="148" y="306" text-anchor="middle" class="t t-xs t-m">58</text>
+<rect x="180" y="317.5" width="36" height="12.5" style="fill:var(--warm);fill-opacity:.75"/>
+<text x="198" y="312" text-anchor="middle" class="t t-xs t-m">40</text>
+<rect x="230" y="326.2" width="36" height="3.8" style="fill:var(--c-red);fill-opacity:.75"/>
+<rect x="230" y="319.4" width="36" height="6.9" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="230" y="317.4" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<text x="248" y="311" text-anchor="middle" class="t t-xs t-m">38</text>
+<text x="248" y="348" text-anchor="middle" class="t t-s t-m">00:14:30</text>
+<rect x="280" y="322.5" width="36" height="7.5" style="fill:var(--c-red);fill-opacity:.75"/>
+<rect x="280" y="318.8" width="36" height="3.8" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="280" y="316.8" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<text x="298" y="311" text-anchor="middle" class="t t-xs t-m">40</text>
+<rect x="330" y="273.8" width="36" height="56.2" style="fill:var(--muted);fill-opacity:.75"/>
+<rect x="330" y="270.0" width="36" height="3.8" style="fill:var(--c-red);fill-opacity:.75"/>
+<rect x="330" y="267.5" width="36" height="2.5" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="330" y="265.5" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<rect x="330" y="263.5" width="36" height="2.0" style="fill:var(--c-tra);fill-opacity:.75"/>
+<text x="348" y="258" text-anchor="middle" class="t t-xs t-m">206</text>
+<rect x="380" y="136.2" width="36" height="193.8" style="fill:var(--muted);fill-opacity:.75"/>
+<rect x="380" y="133.1" width="36" height="3.1" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="380" y="131.1" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<rect x="380" y="129.1" width="36" height="2.0" style="fill:var(--c-tra);fill-opacity:.75"/>
+<text x="398" y="123" text-anchor="middle" class="t t-xs t-m">636</text>
+<text x="398" y="348" text-anchor="middle" class="t t-s t-m">00:15:00</text>
+<rect x="430" y="130.0" width="36" height="200.0" style="fill:var(--muted);fill-opacity:.75"/>
+<rect x="430" y="128.0" width="36" height="2.0" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="430" y="126.0" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<rect x="430" y="124.0" width="36" height="2.0" style="fill:var(--c-tra);fill-opacity:.75"/>
+<text x="448" y="118" text-anchor="middle" class="t t-xs t-m">652</text>
+<rect x="480" y="326.2" width="36" height="3.8" style="fill:var(--c-red);fill-opacity:.75"/>
+<rect x="480" y="323.8" width="36" height="2.5" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="480" y="321.8" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<rect x="480" y="319.8" width="36" height="2.0" style="fill:var(--c-tra);fill-opacity:.75"/>
+<text x="498" y="314" text-anchor="middle" class="t t-xs t-m">26</text>
+<rect x="530" y="322.5" width="36" height="7.5" style="fill:var(--c-red);fill-opacity:.75"/>
+<rect x="530" y="320.5" width="36" height="2.0" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="530" y="318.5" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<rect x="530" y="316.5" width="36" height="2.0" style="fill:var(--c-tra);fill-opacity:.75"/>
+<text x="548" y="310" text-anchor="middle" class="t t-xs t-m">38</text>
+<text x="548" y="348" text-anchor="middle" class="t t-s t-m">00:15:30</text>
+<rect x="580" y="111.2" width="36" height="218.8" style="fill:var(--muted);fill-opacity:.75"/>
+<rect x="580" y="107.5" width="36" height="3.8" style="fill:var(--c-red);fill-opacity:.75"/>
+<rect x="580" y="105.5" width="36" height="2.0" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="580" y="103.5" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<rect x="580" y="101.5" width="36" height="2.0" style="fill:var(--c-tra);fill-opacity:.75"/>
+<text x="598" y="96" text-anchor="middle" class="t t-xs t-m">725</text>
+<rect x="630" y="98.8" width="36" height="231.2" style="fill:var(--muted);fill-opacity:.75"/>
+<rect x="630" y="96.8" width="36" height="2.0" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="630" y="94.8" width="36" height="2.0" style="fill:var(--c-apl);fill-opacity:.75"/>
+<rect x="630" y="92.8" width="36" height="2.0" style="fill:var(--c-tra);fill-opacity:.75"/>
+<text x="648" y="87" text-anchor="middle" class="t t-xs t-m">749</text>
+<text x="690" y="348" text-anchor="end" class="t t-s t-m">00:16:00</text>
+<line x1="95" y1="60" x2="95" y2="330" class="ln s-warm" style="stroke-width:1.6;stroke-dasharray:4 3"/><text x="101" y="72" class="t t-s k-warm t-b">00:14:03, el corte</text>
+<text x="12" y="40" class="t t-xs t-b t-m">EVENTOS CADA 10 SEGUNDOS</text>
+<rect x="716" y="85" width="14" height="14" style="fill:var(--c-tra);fill-opacity:.75"/><text x="738" y="96" class="t t-s">avisos del RADIUS</text><text x="940" y="96" text-anchor="end" class="t t-s t-b">12</text>
+<rect x="716" y="115" width="14" height="14" style="fill:var(--c-apl);fill-opacity:.75"/><text x="738" y="126" class="t t-s">pruebas de servicio</text><text x="940" y="126" text-anchor="end" class="t t-s t-b">40</text>
+<rect x="716" y="145" width="14" height="14" style="fill:var(--warm);fill-opacity:.75"/><text x="738" y="156" class="t t-s">traps y syslog del core</text><text x="940" y="156" text-anchor="end" class="t t-s t-b">186</text>
+<rect x="716" y="175" width="14" height="14" style="fill:var(--c-red);fill-opacity:.75"/><text x="738" y="186" class="t t-s">equipos sin respuesta</text><text x="940" y="186" text-anchor="end" class="t t-s t-b">96</text>
+<rect x="716" y="205" width="14" height="14" style="fill:var(--muted);fill-opacity:.75"/><text x="738" y="216" class="t t-s">métricas sin dato</text><text x="940" y="216" text-anchor="end" class="t t-s t-b">2.880</text>
+<line x1="716" y1="252" x2="940" y2="252" class="ln" style="stroke:var(--line)"/>
+<text x="716" y="276" class="t t-b">total</text><text x="940" y="276" text-anchor="end" class="t t-b">3.214</text>
+<text x="716" y="304" class="t t-s t-m">tras las reglas del capítulo 6:</text><text x="716" y="324" class="t t-b k-warm">302 alarmas</text>
+<text x="480" y="388" text-anchor="middle" class="t t-s t-m">Miércoles, corte de la troncal entre la central Sur y el centro de datos (datos de ejemplo).</text>
+</svg></div><figcaption><b>Dos minutos de tormenta.</b> Un gráfico de barras apiladas, una barra cada diez segundos, de 00:14:00 a 00:16:00. Cada barra se divide por el origen de los eventos: métricas sin dato (la mayoría, en gris), equipos que no responden, traps y syslog de los routers del core, pruebas de servicio y avisos del RADIUS. La primera barra, antes del corte, casi no se ve. A partir de 00:14:10 suben de golpe las traps del core, que llegan primero; los equipos sin respuesta y las métricas vacías aparecen después, a medida que vencen las consultas, con dos olas que coinciden con los ciclos de sondeo de un minuto. A la derecha, el total: 3.214 eventos, que las reglas del capítulo 6 convierten en 302 alarmas.</figcaption></figure><div class="prose"><p>Lo que se ve en la figura importa para el diagnóstico: <b>los primeros eventos no son los más numerosos, son los más cercanos a la causa</b>. Las traps de los routers del core llegan en segundos, porque esos equipos ven caer su puerto y avisan solos. Las ausencias tardan, porque el NMS necesita que venzan varias consultas antes de declarar que un equipo no responde. Esa diferencia de tiempos ya es una pista.</p><p>Las reglas del capítulo 6 (deduplicación, persistencia, conversión de eventos en alarmas) bajan los 3.214 eventos a 302 alarmas. Es una mejora de diez a uno, y no alcanza: nadie puede atender trescientas alarmas a la vez. Lo que falta es preguntar <b>qué tienen en común</b>.</p></div></section>
+<section><h2>Correlación por topología: si el padre cae, los hijos no son la causa</h2><div class="prose"><p>La herramienta más poderosa es la topología. El capítulo 2 mostró cómo el NMS arma el mapa de la red y, con él, las <b>dependencias padre e hijo</b> (<i>parent-child dependencies</i>): para llegar desde el NMS hasta la <code>OLT-SUR-3</code>, el camino pasa por <code>CORE-1</code> o <code>CORE-2</code>, por la troncal y por el <code>AGR-SUR-1</code>. El <code>AGR-SUR-1</code> es el <b>padre</b> de la OLT; la OLT es su <b>hija</b>. Y la OLT, a su vez, es madre de sus puertos PON y de las ONT que cuelgan de ellos.</p><p>La regla de correlación es simple: <b>si el padre no responde, la falta de respuesta de los hijos no es una causa sino una consecuencia</b>. El NMS no puede saber si la <code>OLT-SUR-3</code> está apagada o si simplemente no le llegan las preguntas; por eso no la marca como <b>caída</b> (<i>down</i>) sino como <b>inalcanzable</b> (<i>unreachable</i>), y la cuelga como síntoma de la alarma de su padre. Esa misma idea, con esos mismos nombres, la usan muchos sistemas de monitoreo, entre ellos Nagios, uno de los más antiguos de código abierto.</p></div><figure class="fig fig-esquema" id="07-diagrama-2"><div class="lienzo"><svg viewBox="0 0 1000 520" style="min-width:780px" role="img" aria-label="Árbol de dependencias de la central Sur visto desde el NMS. Arriba, el NMS y los routers CORE-1 y CORE-2 en el centro de datos. De cada router baja un enlace hacia el AGR-SUR-1, y los dos enlaces van dentro del mismo cable troncal, cortado. Del AGR-SUR-1 cuelgan los dos BNG, las seis OLT, el conmutador de gestión, la planta de energía y el sensor de ambiente, y de cada OLT sus puertos PON. La causa, en rojo, es la troncal. Los puertos caídos de los routers del core, en naranja, son lo que el NMS ve con certeza. Todo lo de abajo está inalcanzable, no caído: 6 alarmas en el core frente a 282 colgadas del AGR-SUR-1.">
+<defs><symbol id="n72-srv" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h5M12 17.5h5"/></g></symbol>
+<symbol id="n72-rtr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 9.5h8M14 7.5l2 2-2 2M16 14.5H8M10 12.5l-2 2 2 2"/></g></symbol>
+<symbol id="n72-olt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 10h18M3 14.5h18M6 7.5h.01M6 12.2h.01M6 16.8h.01M10 7.5h7M10 12.2h7M10 16.8h7"/></g></symbol>
+<symbol id="n72-ont" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="10" rx="1.6"/><path d="M8 12h.01M11 12h.01M14 12h.01"/><path d="M12 18v3.5"/><circle cx="12" cy="4.5" r="1.6"/></g></symbol>
+<symbol id="n72-per" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/></g></symbol>
+<symbol id="n72-mon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M6 12l3-3 3 2 5-4"/></g></symbol>
+<symbol id="n72-db" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/></g></symbol>
+</defs>
+<rect x="10" y="10" width="980" height="120" rx="12" class="d-sis" style="fill-opacity:.25"/><text x="24" y="32" class="t t-xs t-b k-sis">CENTRO DE DATOS</text>
+<rect x="60" y="48" width="170" height="60" rx="10" class="c-apl"/><use href="#n72-mon" x="72" y="62" width="30" height="30" class="ico"/><text x="112" y="74" class="t t-b">NMS</text><text x="112" y="92" class="t t-s">pregunta y escucha</text>
+<rect x="300" y="48" width="160" height="60" rx="10" class="caja" style="stroke:var(--warm);stroke-width:2"/><use href="#n72-rtr" x="310" y="62" width="30" height="30" class="ico"/><text x="350" y="76" class="t t-b t-mono">CORE-1</text><text x="350" y="94" class="t t-s k-warm t-b">puerto caído</text>
+<rect x="540" y="48" width="160" height="60" rx="10" class="caja" style="stroke:var(--warm);stroke-width:2"/><use href="#n72-rtr" x="550" y="62" width="30" height="30" class="ico"/><text x="590" y="76" class="t t-b t-mono">CORE-2</text><text x="590" y="94" class="t t-s k-warm t-b">puerto caído</text>
+<line x1="230" y1="78" x2="300" y2="78" class="ln" style="stroke-width:1.6"/><line x1="460" y1="78" x2="540" y2="78" class="ln" style="stroke-width:1.6"/>
+<path d="M380 108 C 380 160, 470 160, 490 186 M620 108 C 620 160, 530 160, 510 186" class="ln s-fis" style="stroke-width:3"/>
+<rect x="440" y="150" width="120" height="70" rx="30" style="fill:none;stroke:var(--warm);stroke-width:2;stroke-dasharray:5 4"/>
+<path d="M490 186 v54 M510 186 v54" class="ln s-fis" style="stroke-width:3"/>
+<g style="stroke:var(--warm);stroke-width:3;fill:none"><path d="M480 196 L520 216 M480 216 L520 196"/></g>
+<text x="576" y="176" class="t t-b k-warm">CAUSA: la troncal</text><text x="576" y="194" class="t t-s">dos enlaces, un mismo cable</text><text x="576" y="210" class="t t-s t-m">(grupo de riesgo compartido)</text>
+<text x="300" y="186" text-anchor="end" class="t t-s t-m">la red de gestión</text><text x="300" y="202" text-anchor="end" class="t t-s t-m">pasa por aquí</text>
+<g class="apagado">
+<rect x="415" y="240" width="170" height="54" rx="10" class="caja"/><use href="#n72-rtr" x="425" y="252" width="30" height="30" class="ico"/><text x="465" y="264" class="t t-b t-mono">AGR-SUR-1</text><text x="465" y="282" class="t t-s">inalcanzable</text>
+<path d="M500 294 V 318 H 64 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="24" y="340" width="82" height="40" rx="7" class="caja"/><text x="65" y="365" text-anchor="middle" class="t t-xs t-mono t-b">BNG-SUR-1</text>
+<path d="M500 294 V 318 H 152 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="112" y="340" width="82" height="40" rx="7" class="caja"/><text x="153" y="365" text-anchor="middle" class="t t-xs t-mono t-b">BNG-SUR-2</text>
+<path d="M500 294 V 318 H 240 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="200" y="340" width="82" height="40" rx="7" class="caja"/><text x="241" y="365" text-anchor="middle" class="t t-xs t-mono t-b">OLT-SUR-1</text>
+<circle cx="212" cy="404" r="4.5" class="caja"/>
+<circle cx="226" cy="404" r="4.5" class="caja"/>
+<circle cx="240" cy="404" r="4.5" class="caja"/>
+<circle cx="254" cy="404" r="4.5" class="caja"/>
+<circle cx="268" cy="404" r="4.5" class="caja"/>
+<path d="M241 380 v14" class="ln" style="stroke-width:1"/>
+<path d="M500 294 V 318 H 328 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="288" y="340" width="82" height="40" rx="7" class="caja"/><text x="329" y="365" text-anchor="middle" class="t t-xs t-mono t-b">OLT-SUR-2</text>
+<circle cx="300" cy="404" r="4.5" class="caja"/>
+<circle cx="314" cy="404" r="4.5" class="caja"/>
+<circle cx="328" cy="404" r="4.5" class="caja"/>
+<circle cx="342" cy="404" r="4.5" class="caja"/>
+<circle cx="356" cy="404" r="4.5" class="caja"/>
+<path d="M329 380 v14" class="ln" style="stroke-width:1"/>
+<path d="M500 294 V 318 H 416 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="376" y="340" width="82" height="40" rx="7" class="caja"/><text x="417" y="365" text-anchor="middle" class="t t-xs t-mono t-b">OLT-SUR-3</text>
+<circle cx="388" cy="404" r="4.5" class="caja"/>
+<circle cx="402" cy="404" r="4.5" class="caja"/>
+<circle cx="416" cy="404" r="4.5" class="caja"/>
+<circle cx="430" cy="404" r="4.5" class="caja"/>
+<circle cx="444" cy="404" r="4.5" class="caja"/>
+<path d="M417 380 v14" class="ln" style="stroke-width:1"/>
+<path d="M500 294 V 318 H 504 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="464" y="340" width="82" height="40" rx="7" class="caja"/><text x="505" y="365" text-anchor="middle" class="t t-xs t-mono t-b">OLT-SUR-4</text>
+<circle cx="476" cy="404" r="4.5" class="caja"/>
+<circle cx="490" cy="404" r="4.5" class="caja"/>
+<circle cx="504" cy="404" r="4.5" class="caja"/>
+<circle cx="518" cy="404" r="4.5" class="caja"/>
+<circle cx="532" cy="404" r="4.5" class="caja"/>
+<path d="M505 380 v14" class="ln" style="stroke-width:1"/>
+<path d="M500 294 V 318 H 592 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="552" y="340" width="82" height="40" rx="7" class="caja"/><text x="593" y="365" text-anchor="middle" class="t t-xs t-mono t-b">OLT-SUR-5</text>
+<circle cx="564" cy="404" r="4.5" class="caja"/>
+<circle cx="578" cy="404" r="4.5" class="caja"/>
+<circle cx="592" cy="404" r="4.5" class="caja"/>
+<circle cx="606" cy="404" r="4.5" class="caja"/>
+<circle cx="620" cy="404" r="4.5" class="caja"/>
+<path d="M593 380 v14" class="ln" style="stroke-width:1"/>
+<path d="M500 294 V 318 H 680 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="640" y="340" width="82" height="40" rx="7" class="caja"/><text x="681" y="365" text-anchor="middle" class="t t-xs t-mono t-b">OLT-SUR-6</text>
+<circle cx="652" cy="404" r="4.5" class="caja"/>
+<circle cx="666" cy="404" r="4.5" class="caja"/>
+<circle cx="680" cy="404" r="4.5" class="caja"/>
+<circle cx="694" cy="404" r="4.5" class="caja"/>
+<circle cx="708" cy="404" r="4.5" class="caja"/>
+<path d="M681 380 v14" class="ln" style="stroke-width:1"/>
+<path d="M500 294 V 318 H 768 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="728" y="340" width="82" height="40" rx="7" class="caja"/><text x="769" y="365" text-anchor="middle" class="t t-xs t-mono t-b">SWG-SUR-1</text>
+<path d="M500 294 V 318 H 856 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="816" y="340" width="82" height="40" rx="7" class="caja"/><text x="857" y="365" text-anchor="middle" class="t t-xs t-mono t-b">ENE-SUR-1</text>
+<path d="M500 294 V 318 H 944 V 340" class="ln" style="stroke-width:1.2"/>
+<rect x="904" y="340" width="82" height="40" rx="7" class="caja"/><text x="945" y="365" text-anchor="middle" class="t t-xs t-mono t-b">AMB-SUR-1</text>
+<text x="200" y="430" class="t t-s">puertos PON de cada OLT, y sus ONT</text>
+</g>
+<rect x="10" y="452" width="980" height="56" rx="10" class="caja"/>
+<text x="30" y="476" class="t t-s"><tspan class="t-b k-warm">Con certeza:</tspan> 6 alarmas en CORE-1 y CORE-2 (puerto caído, pérdida de señal óptica, vecino de rutas perdido).</text>
+<text x="30" y="496" class="t t-s"><tspan class="t-b">Colgadas del AGR-SUR-1:</tspan> 12 equipos inalcanzables y 270 puertos sin datos = 282 síntomas, en gris: inalcanzables, no caídos.</text>
+</svg></div><figcaption><b>El árbol de dependencias de la central Sur.</b> Arriba, el NMS en el centro de datos, con <code>CORE-1</code> y <code>CORE-2</code>. De cada router baja un enlace hacia el <code>AGR-SUR-1</code>; los dos enlaces van dibujados dentro de un mismo tubo punteado, la troncal, con una cruz en el medio. Del <code>AGR-SUR-1</code> cuelgan los dos BNG, las seis OLT, el conmutador de gestión, la planta de energía y el sensor de ambiente; de cada OLT, sus puertos PON. En naranja, la causa (la troncal) y lo que el NMS ve con certeza: los dos puertos caídos en los routers del core. En gris claro, todo lo que queda debajo: inalcanzable, no caído. A la derecha, la cuenta: 6 alarmas en los dos routers del core, lo único que el NMS ve con certeza, frente a 282 alarmas de equipos inalcanzables y puertos sin datos colgadas del <code>AGR-SUR-1</code>.</figcaption></figure><div class="prose"><p>Con esa sola regla, las 302 alarmas del miércoles se ordenan. Las 270 alarmas de puertos sin datos de las seis OLT cuelgan de sus OLT; las doce de equipos inalcanzables cuelgan del <code>AGR-SUR-1</code>; y el <code>AGR-SUR-1</code> cuelga de los dos enlaces caídos. Quedan arriba las alarmas de los dos routers del core, que son lo único que el NMS ve con certeza.</p><p>Para que esto funcione hacen falta tres cosas, y fallan seguido:</p><ol class="steps"><li><span><b>El mapa tiene que estar al día.</b> Si el NMS cree que la <code>OLT-SUR-5</code> cuelga de otro router, su alarma queda suelta, como si fuera un problema aparte. El capítulo 2 explica cómo se mantiene vivo el mapa.</span></li><li><span><b>La dependencia se mide desde el NMS.</b> «Padre» quiere decir «por dónde pasan las preguntas del NMS», que no siempre coincide con por dónde pasa el tráfico de los clientes.</span></li><li><span><b>Ver el otro lado ayuda.</b> Algunos operadores dan a cada central un segundo camino de gestión, independiente de la troncal (por ejemplo, un router con un módem de telefonía móvil). Con él, el NMS sigue viendo los equipos de la central durante el corte y puede confirmar que están encendidos: la diferencia entre «inalcanzable» y «caído» deja de ser una suposición.</span></li></ol><p>Lo que el NMS hace con las preguntas que no vuelven, lo puedes hacer tú con tu propia conexión: el camino hasta un servidor de Internet también es una cadena de padres e hijos.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Arma la cadena de padres hasta un servidor</h3></div><p>Vas a usar <b>traceroute</b> (en Windows, <code>tracert</code>), la herramienta que muestra cada <b>salto</b> (<i>hop</i>), cada router por el que pasa un paquete hasta su destino. Solo mide: no cambia nada.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>tracert -d 1.1.1.1</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>traceroute -n 1.1.1.1</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Anota los primeros cinco saltos: la dirección y el tiempo de cada uno.</span></li><li><span>Identifica tu router de casa (el primer salto) y el primer equipo del operador (el siguiente, a veces una dirección <code>100.64.x.x</code> o <code>10.x.x.x</code>).</span></li><li><span>Piensa: si el segundo salto dejara de funcionar, ¿qué pasaría con las respuestas de todos los saltos siguientes?</span></li></ol><p><b>Qué observar:</b> la lista es una cadena de dependencias vista desde tu computadora: cada salto es el padre de todos los que vienen después. Si un salto intermedio se cayera, todos los siguientes dejarían de responder a la vez, y no tendría sentido investigar cada uno: el problema sería el primero que falla. Es exactamente lo que hace la correlación por topología. Algunos saltos responden con asteriscos (<code>*</code>) aunque el camino funcione, porque esos routers no contestan a estas pruebas por política: un NMS tampoco debe concluir que un equipo está caído solo porque no responde a una pregunta. El camino y los tiempos dependen de tu operador.</p></div></section>
+<section><h2>Correlación por tiempo y por patrón</h2><div class="prose"><p>La topología no lo resuelve todo. Hay alarmas que no tienen un padre claro en el mapa, como las pruebas de servicio o el aviso del RADIUS, y hay causas que el mapa no conoce. Para eso hay otras dos herramientas, que se usan juntas.</p><p><b>Por tiempo.</b> Las alarmas que empiezan dentro de una misma <b>ventana</b> (<i>time window</i>) corta, por ejemplo dos minutos, probablemente tienen que ver entre sí. Es útil para agrupar, pero peligroso si se usa solo. A las 00:15:10 del miércoles, en medio de la tormenta, también se abre una alarma menor de verdad: falla una de las dos fuentes de energía del <code>BNG-NORTE-2</code>, en otra central y sin ninguna relación con el corte. Una correlación solo por tiempo la metería en la misma bolsa y nadie la atendería hasta días después. <b>El tiempo sugiere; la topología o el patrón confirman.</b></p><p><b>Por patrón.</b> Una <b>regla de patrón</b> (<i>pattern rule</i>) describe una combinación conocida de alarmas y la causa que significa. Ejemplos que cualquier operador de fibra tiene escritos:</p><ul><li>Los dos extremos de un mismo enlace avisan que perdieron señal en menos de diez segundos: <b>el enlace está cortado</b>, no los equipos.</li><li>Todas las ONT de un mismo puerto PON avisan pérdida de señal en el mismo minuto: <b>el corte está en la troncal de ese puerto</b> o en el propio puerto.</li><li>Muchas ONT de puertos distintos mandan su último aviso en el mismo minuto: <b>se cortó la luz en la zona</b>.</li><li>Dos enlaces que, según el inventario, van por <b>el mismo cable</b> caen juntos: <b>se cortó el cable</b>.</li></ul><p>Esa última regla es la que resuelve el miércoles. <code>CORE-1</code> y <code>CORE-2</code> son dos equipos distintos, y sus enlaces hacia el <code>AGR-SUR-1</code> parecen redundantes. Pero el inventario físico dice que los dos van por el mismo cable de la misma avenida. A ese grupo de recursos que pueden fallar juntos por una sola causa se le llama <b>grupo de riesgo compartido</b> (<i>shared risk link group</i>, SRLG). Cuando el NMS ve caer los dos enlaces a la vez y consulta el inventario, la conclusión ya no es «se cayeron dos enlaces» sino «se cortó la troncal de la avenida».</p></div><figure class="fig fig-flujo" id="07-diagrama-3"><div class="lienzo"><svg viewBox="0 0 1000 470" style="min-width:780px" role="img" aria-label="De la tormenta a la causa en siete pasos. Entran 3.214 eventos. Las reglas de evento a alarma con deduplicación dejan 302 alarmas. La correlación por topología deja 17 grupos. La correlación por tiempo y por patrón deja una causa raíz que agrupa 300 alarmas. Dos alarmas sin relación, una fuente del BNG-NORTE-2 y una temperatura alta en la OLT-ESTE-4, salen aparte. El inventario agrega los clientes y servicios afectados. Sale un solo aviso hacia el NOC y el sistema de tickets.">
+<defs><marker id="n73-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker></defs>
+<rect x="20" y="40" width="200" height="120" rx="12" class="caja"/><text x="34" y="66" class="t t-b">① Eventos</text><text x="120" y="110" text-anchor="middle" class="t t-b" style="font-size:24px">3.214</text><text x="120" y="142" text-anchor="middle" class="t t-s">traps, syslog, sondeo</text>
+<line x1="222" y1="100" x2="263" y2="100" class="ln" style="stroke-width:2" marker-end="url(#n73-f)"/>
+<rect x="265" y="40" width="200" height="120" rx="12" class="c-tra"/><text x="279" y="66" class="t t-b">② Evento → alarma</text><text x="365" y="110" text-anchor="middle" class="t t-b" style="font-size:24px">302</text><text x="365" y="142" text-anchor="middle" class="t t-s">reglas y deduplicación</text>
+<line x1="467" y1="100" x2="508" y2="100" class="ln" style="stroke-width:2" marker-end="url(#n73-f)"/>
+<rect x="510" y="40" width="200" height="120" rx="12" class="c-red"/><text x="524" y="66" class="t t-b">③ Topología</text><text x="610" y="110" text-anchor="middle" class="t t-b" style="font-size:24px">17 grupos</text><text x="610" y="142" text-anchor="middle" class="t t-s">mapa padre-hijo</text>
+<line x1="712" y1="100" x2="753" y2="100" class="ln" style="stroke-width:2" marker-end="url(#n73-f)"/>
+<rect x="755" y="40" width="200" height="120" rx="12" class="c-apl"/><text x="769" y="66" class="t t-b">④ Tiempo y patrón</text><text x="855" y="110" text-anchor="middle" class="t t-b" style="font-size:24px">1 causa</text><text x="855" y="142" text-anchor="middle" class="t t-s">300 alarmas agrupadas</text>
+<text x="20" y="190" class="t t-xs t-b t-m">USA: LO QUE LLEGA</text><text x="265" y="190" class="t t-xs t-b t-m">USA: REGLAS DEL CAPÍTULO 6</text><text x="510" y="190" class="t t-xs t-b t-m">USA: EL MAPA (CAPÍTULO 2)</text><text x="755" y="190" class="t t-xs t-b t-m">USA: VENTANA Y PATRONES</text>
+<path d="M940 162 V 240" class="ln" style="stroke-width:2" marker-end="url(#n73-f)"/>
+<path d="M955 110 H 980 V 214 H 145 V 238" class="ln ln-d" style="stroke-width:1.8;stroke:var(--warm)" marker-end="url(#n73-f)"/>
+<rect x="20" y="242" width="250" height="110" rx="12" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/><text x="34" y="268" class="t t-b">⑤ Sin relación: aparte</text><text x="34" y="292" class="t t-s">fuente 2 del <tspan class="t-mono">BNG-NORTE-2</tspan></text><text x="34" y="312" class="t t-s">temperatura en <tspan class="t-mono">OLT-ESTE-4</tspan></text><text x="34" y="336" class="t t-s t-m">2 alarmas que hay que atender</text>
+<rect x="560" y="242" width="420" height="110" rx="12" class="d-sis"/><text x="574" y="268" class="t t-b">⑥ Enriquecer con el inventario (OSS)</text><text x="574" y="294" class="t t-s">causa: corte de la troncal Sur–centro de datos</text><text x="574" y="316" class="t t-s">unos 12.000 clientes · 38 empresas con SLA</text><text x="574" y="338" class="t t-s t-m">Internet y voz de toda la central Sur</text>
+<path d="M770 352 V 384" class="ln" style="stroke-width:2" marker-end="url(#n73-f)"/>
+<rect x="560" y="388" width="420" height="56" rx="12" class="c-apl"/><text x="574" y="412" class="t t-b">⑦ Un solo aviso al NOC y un ticket masivo</text><text x="574" y="432" class="t t-s">prioridad crítica · capítulos 11 y 12</text>
+<text x="300" y="420" class="t t-s t-m">De 3.214 eventos a 3 cosas para atender:</text><text x="300" y="440" class="t t-s t-m">1 causa y 2 alarmas independientes.</text>
+</svg></div><figcaption><b>De la tormenta a la causa, paso a paso.</b> Una cadena de cajas de izquierda a derecha, con el número de elementos que sale de cada una. ① Entran 3.214 eventos. ② Las reglas de evento a alarma, con deduplicación, dejan 302 alarmas. ③ La correlación por topología cuelga los equipos inalcanzables y sus puertos de su padre, y junta las alarmas de cada puerto del core: quedan 17 grupos. ④ La correlación por tiempo y por patrón junta los dos enlaces del mismo cable, las pruebas de servicio y los avisos del RADIUS cuyo camino pasa por la central Sur: queda 1 causa raíz que agrupa 300 alarmas. ⑤ Dos alarmas que no tienen relación (una fuente del <code>BNG-NORTE-2</code> y una temperatura alta en la <code>OLT-ESTE-4</code>) salen aparte, sin agrupar. ⑥ El inventario agrega a la causa los clientes y servicios afectados. ⑦ Sale un solo aviso hacia el NOC y el sistema de tickets. Debajo de cada paso, qué información usa.</figcaption></figure><div class="prose"><p>Ponlo en práctica con la tormenta del miércoles. Fíjate sobre todo en lo que pasa con las dos alarmas que no tienen nada que ver.</p></div><div class="lab" id="07-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Tormenta</h3></div><p class="hint">Son las 00:16 del miércoles y la lista tiene 302 alarmas. Activa, una por una, las reglas de correlación: por topología, por tiempo y por patrón (enlaces del mismo cable). Mira cuántas alarmas quedan, cómo se colorea el mapa y cuál queda como causa. Prueba también a usar solo la ventana de tiempo y fíjate qué pasa con las dos alarmas que no tienen relación con el corte.</p><style>
+[id="07-lab-1"] svg{min-width:520px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="07-lab-1"] svg .n7a-n{fill:var(--paper);stroke:var(--line);stroke-width:1.4}
+[id="07-lab-1"] svg .n7a-n.al{fill:var(--warm-soft);stroke:var(--warm);stroke-width:2}
+[id="07-lab-1"] svg .n7a-n.sin{fill:var(--paper);stroke:var(--line);stroke-dasharray:3 3;opacity:.55}
+[id="07-lab-1"] svg .n7a-n.raiz{fill:var(--warm);stroke:var(--warm);stroke-width:3}
+[id="07-lab-1"] svg .n7a-n.aparte{fill:var(--c-tra-s);stroke:var(--c-tra);stroke-width:2}
+[id="07-lab-1"] svg .n7a-n.oculta{fill:var(--paper);stroke:var(--warm);stroke-width:2;stroke-dasharray:4 3}
+[id="07-lab-1"] svg .n7a-t{fill:var(--ink);font:700 11px var(--f-mono)}
+[id="07-lab-1"] svg .n7a-t.inv{fill:var(--card)}
+[id="07-lab-1"] svg .n7a-s{fill:var(--muted);font-size:11px}
+[id="07-lab-1"] svg .n7a-l{stroke:var(--line);stroke-width:1.4;fill:none}
+[id="07-lab-1"] svg .n7a-fib{stroke:var(--c-fis);stroke-width:3;fill:none}
+[id="07-lab-1"] svg .n7a-cut{stroke:var(--warm);stroke-width:3}
+[id="07-lab-1"] .n7a-chk{display:flex;flex-wrap:wrap;gap:8px 20px;font:500 .88rem var(--f-display)}
+[id="07-lab-1"] .n7a-chk label{display:flex;gap:6px;align-items:center}
+[id="07-lab-1"] .n7a-lista{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:500 .82rem var(--f-display)}
+[id="07-lab-1"] .n7a-lista li{display:grid;grid-template-columns:4.6rem 1fr auto;gap:8px;padding:5px 8px;border-radius:6px;background:var(--paper);align-items:center}
+[id="07-lab-1"] .n7a-lista .h{font:600 .78rem var(--f-mono);color:var(--muted)}
+[id="07-lab-1"] .n7a-lista .c{font:700 .78rem var(--f-mono);color:var(--accent)}
+[id="07-lab-1"] .n7a-lista li.raiz{background:var(--warm-soft)}
+[id="07-lab-1"] .n7a-lista li.aparte{background:var(--c-tra-s)}
+</style>
+<div class="n7a-chk">
+  <label><input type="checkbox" id="n7a-top"> Por topología (padre e hijo)</label>
+  <label><input type="checkbox" id="n7a-tie"> Por tiempo (ventana de 2 minutos)</label>
+  <label><input type="checkbox" id="n7a-pat"> Por patrón (enlaces del mismo cable y caminos de servicio)</label>
+</div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n7a-svg" viewBox="0 0 640 270" role="img" aria-label="Mapa de la central Sur y del centro de datos con el estado de las alarmas de cada equipo"></svg></div>
+<div class="legend"><span><i style="background:var(--warm-soft);border:2px solid var(--warm)"></i>alarma suelta</span><span><i style="background:var(--warm)"></i>causa raíz</span><span><i style="background:var(--paper);border:2px dashed var(--line)"></i>síntoma agrupado</span><span><i style="background:var(--c-tra-s);border:2px solid var(--c-tra)"></i>alarma sin relación, aparte</span></div>
+<div class="readout texto" id="n7a-out" aria-live="polite"></div>
+<p class="hint" style="margin-bottom:4px">Lo que ve Daniela, arriba de la lista (por hora de inicio):</p>
+<ol class="n7a-lista" id="n7a-lista" aria-label="Primeras líneas de la lista de alarmas"></ol></div><div class="prose"><p>Hay plataformas que hacen parte de este trabajo con reglas generales en lugar de un mapa completo. En Alertmanager, el componente de Prometheus que recibe las alertas, se agrupan las alertas que comparten ciertas etiquetas y se espera un tiempo antes de avisar, para juntar las que llegan casi a la vez.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Mira cómo agrupa alertas un sistema real</h3></div><p>El proyecto Prometheus mantiene una demostración pública de Alertmanager. Vas a leer cómo agrupa, sin cuenta y sin cambiar nada.</p><ol class="steps"><li><span>Abre <a href="https://alertmanager.demo.prometheus.io/" target="_blank" rel="noopener">la demostración de Alertmanager</a> y mira la lista de alertas: cada bloque es un grupo.</span></li><li><span>Abre la pestaña <i>Status</i> y busca, en la configuración, la parte <code>route</code>. Anota los valores de <code>group_by</code>, <code>group_wait</code> y <code>group_interval</code>.</span></li><li><span>Vuelve a la lista y comprueba qué etiquetas tienen en común las alertas de un mismo grupo.</span></li></ol><p><b>Qué observar:</b> <code>group_by</code> dice qué etiquetas tienen que coincidir para que dos alertas vayan al mismo grupo: es una correlación por patrón muy simple. <code>group_wait</code> es una ventana de tiempo: Alertmanager espera esos segundos antes de mandar el primer aviso de un grupo nuevo, para juntar las alertas que llegan casi a la vez. Lo que no tiene, si no se le escribe, es el mapa: no sabe que una OLT cuelga de un router. Para eso ofrece las <b>reglas de inhibición</b> (<i>inhibit rules</i>), que callan una alerta cuando otra, más importante, está activa; en esta demostración no hay ninguna configurada. La configuración y las alertas de la demostración pueden cambiar.</p></div></section>
+<section><h2>Último aliento frente a pérdida de señal: ¿luz o fibra?</h2><div class="prose"><p>El viernes a las 19:30 hay otra tormenta, más chica y de otra naturaleza. En el NMS aparecen, en el mismo minuto, 340 ONT de un barrio de la central Lago que dejaron de responder a su OLT, la <code>OLT-LAGO-2</code>. La pregunta que decide todo lo que viene después es: <b>¿es la luz o es la fibra?</b> Si es un corte de fibra, hay que mandar una cuadrilla con un equipo de medición. Si es un corte de electricidad en el barrio, no hay nada que reparar en la red: hay que avisar a los clientes y esperar a la empresa eléctrica.</p><p>La respuesta la da el tipo de aviso que mandó cada ONT, que el capítulo 45 de <a href="https://aaramirez.github.io/telco/45-cuando-se-corta-la-fibra.html" target="_blank" rel="noopener">Cómo funciona un telco</a> presentó y el curso <a href="https://aaramirez.github.io/ont/10-diagnostico-optico.html" target="_blank" rel="noopener">ONT</a> explica a fondo:</p><ul><li><b>Último aviso</b> (<i>dying gasp</i>, literalmente «último aliento»): la ONT detectó que se quedaba sin energía y, con lo que le quedaba en un condensador, alcanzó a mandar un mensaje a la OLT antes de apagarse. La fibra está bien.</li><li><b>Pérdida de señal</b> (<i>LOS</i>, <i>loss of signal</i>): la OLT dejó de recibir la luz de la ONT sin ningún aviso previo. La ONT puede seguir encendida, pero no hay camino de vidrio. Es la firma de un corte de fibra.</li></ul><p>La correlación suma a eso <b>dónde</b> están las ONT afectadas. Una red <b>GPON</b> (<i>Gigabit-capable Passive Optical Network</i>, red óptica pasiva con capacidad de gigabits) es un árbol: un puerto de la OLT, una troncal hasta un primer <b>splitter</b> (divisor óptico), ramales hasta las cajas de cada manzana y una acometida hasta cada casa (el curso <a href="https://aaramirez.github.io/gpon/temario.html" target="_blank" rel="noopener">GPON</a> lo dibuja completo). El tramo más bajo que todas las ONT caídas tienen en común es el sospechoso.</p></div><figure class="fig fig-comparacion" id="07-diagrama-4"><div class="lienzo"><svg viewBox="0 0 960 640" style="min-width:760px" role="img" aria-label="Cuatro patrones de ONT caídas y su causa. Apagón de barrio: últimos avisos repartidos entre cajas de varios puertos en el mismo minuto, con algunas casas en línea en las mismas cajas. Corte de troncal: todas las ONT de un puerto con pérdida de señal y ninguna del otro. Corte de ramal: todas las ONT de una sola caja con pérdida de señal. Una sola casa con último aviso: un enchufe o la luz de esa casa.">
+<rect x="10" y="10" width="460" height="280" rx="12" class="caja"/>
+<text x="26" y="36" class="t t-b">Apagón del barrio (el viernes)</text>
+<rect x="26" y="80" width="58" height="26" rx="6" class="c-red" style="fill-opacity:.5"/><text x="55" y="98" text-anchor="middle" class="t t-xs t-b">PON 1</text>
+<line x1="84" y1="93" x2="114" y2="93" class="ln s-fis" style="stroke-width:2.5"/>
+<rect x="120" y="60" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="159" y="74" text-anchor="middle" class="t t-xs t-m">CAJA A</text>
+<circle cx="134" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M135 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="159" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M160 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="184" cy="92" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="134" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M135 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="159" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M160 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="184" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M185 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<rect x="206" y="60" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="245" y="74" text-anchor="middle" class="t t-xs t-m">CAJA B</text>
+<circle cx="220" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M221 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="245" cy="92" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="270" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M271 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="220" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M221 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="245" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M246 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="270" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M271 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<rect x="292" y="60" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="331" y="74" text-anchor="middle" class="t t-xs t-m">CAJA C</text>
+<circle cx="306" cy="92" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="331" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M332 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="356" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M357 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="306" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M307 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="331" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M332 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="356" cy="112" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="378" y="60" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="417" y="74" text-anchor="middle" class="t t-xs t-m">CAJA D</text>
+<circle cx="392" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M393 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="417" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M418 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="442" cy="92" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M443 87l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="392" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M393 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="417" cy="112" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="442" cy="112" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M443 107l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<rect x="26" y="174" width="58" height="26" rx="6" class="c-red" style="fill-opacity:.5"/><text x="55" y="192" text-anchor="middle" class="t t-xs t-b">PON 2</text>
+<line x1="84" y1="187" x2="114" y2="187" class="ln s-fis" style="stroke-width:2.5"/>
+<rect x="120" y="154" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="159" y="168" text-anchor="middle" class="t t-xs t-m">CAJA A</text>
+<circle cx="134" cy="186" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M135 181l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="159" cy="186" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M160 181l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="184" cy="186" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M185 181l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="134" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="159" cy="206" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M160 201l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="184" cy="206" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M185 201l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<rect x="206" y="154" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="245" y="168" text-anchor="middle" class="t t-xs t-m">CAJA B</text>
+<circle cx="220" cy="186" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M221 181l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="245" cy="186" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M246 181l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="270" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="220" cy="206" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M221 201l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="245" cy="206" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M246 201l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="270" cy="206" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M271 201l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<rect x="292" y="154" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="331" y="168" text-anchor="middle" class="t t-xs t-m">CAJA C</text>
+<circle cx="306" cy="186" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M307 181l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="331" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="356" cy="186" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M357 181l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="306" cy="206" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M307 201l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="331" cy="206" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M332 201l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="356" cy="206" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M357 201l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<rect x="378" y="154" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="417" y="168" text-anchor="middle" class="t t-xs t-m">CAJA D</text>
+<circle cx="392" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="417" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="442" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="392" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="417" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="442" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<text x="26" y="256" class="t t-s t-b">Último aviso en muchas cajas y puertos, mismo minuto</text><text x="26" y="276" class="t t-s t-m">→ energía de la zona: avisar y esperar; no sale cuadrilla</text>
+<rect x="490" y="10" width="460" height="280" rx="12" class="caja"/>
+<text x="506" y="36" class="t t-b">Corte de la troncal de un puerto</text>
+<rect x="506" y="80" width="58" height="26" rx="6" class="c-red" style="fill-opacity:.5"/><text x="535" y="98" text-anchor="middle" class="t t-xs t-b">PON 1</text>
+<line x1="564" y1="93" x2="594" y2="93" class="ln s-fis" style="stroke-width:2.5"/>
+<rect x="600" y="60" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="639" y="74" text-anchor="middle" class="t t-xs t-m">CAJA A</text>
+<circle cx="614" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M611 89l6 6M617 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="639" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M636 89l6 6M642 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="664" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M661 89l6 6M667 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="614" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M611 109l6 6M617 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="639" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M636 109l6 6M642 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="664" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M661 109l6 6M667 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<rect x="686" y="60" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="725" y="74" text-anchor="middle" class="t t-xs t-m">CAJA B</text>
+<circle cx="700" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M697 89l6 6M703 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="725" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M722 89l6 6M728 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="750" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M747 89l6 6M753 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="700" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M697 109l6 6M703 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="725" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M722 109l6 6M728 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="750" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M747 109l6 6M753 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<rect x="772" y="60" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="811" y="74" text-anchor="middle" class="t t-xs t-m">CAJA C</text>
+<circle cx="786" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M783 89l6 6M789 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="811" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M808 89l6 6M814 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="836" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M833 89l6 6M839 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="786" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M783 109l6 6M789 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="811" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M808 109l6 6M814 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="836" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M833 109l6 6M839 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<rect x="858" y="60" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="897" y="74" text-anchor="middle" class="t t-xs t-m">CAJA D</text>
+<circle cx="872" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M869 89l6 6M875 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="897" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M894 89l6 6M900 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="922" cy="92" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M919 89l6 6M925 89l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="872" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M869 109l6 6M875 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="897" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M894 109l6 6M900 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="922" cy="112" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M919 109l6 6M925 109l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<rect x="506" y="174" width="58" height="26" rx="6" class="c-red" style="fill-opacity:.5"/><text x="535" y="192" text-anchor="middle" class="t t-xs t-b">PON 2</text>
+<line x1="564" y1="187" x2="594" y2="187" class="ln s-fis" style="stroke-width:2.5"/>
+<rect x="600" y="154" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="639" y="168" text-anchor="middle" class="t t-xs t-m">CAJA A</text>
+<circle cx="614" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="639" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="664" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="614" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="639" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="664" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="686" y="154" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="725" y="168" text-anchor="middle" class="t t-xs t-m">CAJA B</text>
+<circle cx="700" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="725" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="750" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="700" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="725" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="750" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="772" y="154" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="811" y="168" text-anchor="middle" class="t t-xs t-m">CAJA C</text>
+<circle cx="786" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="811" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="836" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="786" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="811" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="836" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="858" y="154" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="897" y="168" text-anchor="middle" class="t t-xs t-m">CAJA D</text>
+<circle cx="872" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="897" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="922" cy="186" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="872" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="897" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="922" cy="206" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<text x="506" y="256" class="t t-s t-b">Todas las ONT del PON 1 sin señal, ninguna del PON 2</text><text x="506" y="276" class="t t-s t-m">→ fibra entre la OLT y el primer splitter: cuadrilla con OTDR</text>
+<rect x="10" y="300" width="460" height="280" rx="12" class="caja"/>
+<text x="26" y="326" class="t t-b">Corte del ramal de una caja</text>
+<rect x="26" y="370" width="58" height="26" rx="6" class="c-red" style="fill-opacity:.5"/><text x="55" y="388" text-anchor="middle" class="t t-xs t-b">PON 1</text>
+<line x1="84" y1="383" x2="114" y2="383" class="ln s-fis" style="stroke-width:2.5"/>
+<rect x="120" y="350" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="159" y="364" text-anchor="middle" class="t t-xs t-m">CAJA A</text>
+<circle cx="134" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="159" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="184" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="134" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="159" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="184" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="206" y="350" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="245" y="364" text-anchor="middle" class="t t-xs t-m">CAJA B</text>
+<circle cx="220" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="245" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="270" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="220" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="245" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="270" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="292" y="350" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="331" y="364" text-anchor="middle" class="t t-xs t-m">CAJA C</text>
+<circle cx="306" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="331" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="356" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="306" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="331" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="356" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="378" y="350" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="417" y="364" text-anchor="middle" class="t t-xs t-m">CAJA D</text>
+<circle cx="392" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="417" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="442" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="392" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="417" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="442" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="26" y="464" width="58" height="26" rx="6" class="c-red" style="fill-opacity:.5"/><text x="55" y="482" text-anchor="middle" class="t t-xs t-b">PON 2</text>
+<line x1="84" y1="477" x2="114" y2="477" class="ln s-fis" style="stroke-width:2.5"/>
+<rect x="120" y="444" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="159" y="458" text-anchor="middle" class="t t-xs t-m">CAJA A</text>
+<circle cx="134" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="159" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="184" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="134" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="159" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="184" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="206" y="444" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="245" y="458" text-anchor="middle" class="t t-xs t-m">CAJA B</text>
+<circle cx="220" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="245" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="270" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="220" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="245" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="270" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="292" y="444" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="331" y="458" text-anchor="middle" class="t t-xs t-m">CAJA C</text>
+<circle cx="306" cy="476" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M303 473l6 6M309 473l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="331" cy="476" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M328 473l6 6M334 473l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="356" cy="476" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M353 473l6 6M359 473l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="306" cy="496" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M303 493l6 6M309 493l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="331" cy="496" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M328 493l6 6M334 493l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<circle cx="356" cy="496" r="7" style="fill:var(--warm);fill-opacity:.85"/><path d="M353 493l6 6M359 493l-6 6" style="stroke:var(--card);stroke-width:1.8"/>
+<rect x="378" y="444" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="417" y="458" text-anchor="middle" class="t t-xs t-m">CAJA D</text>
+<circle cx="392" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="417" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="442" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="392" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="417" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="442" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<text x="26" y="546" class="t t-s t-b">Toda la caja C del PON 2 sin señal, las demás bien</text><text x="26" y="566" class="t t-s t-m">→ el ramal a esa caja o su splitter</text>
+<rect x="490" y="300" width="460" height="280" rx="12" class="caja"/>
+<text x="506" y="326" class="t t-b">Una sola casa (como la 1203 del martes)</text>
+<rect x="506" y="370" width="58" height="26" rx="6" class="c-red" style="fill-opacity:.5"/><text x="535" y="388" text-anchor="middle" class="t t-xs t-b">PON 1</text>
+<line x1="564" y1="383" x2="594" y2="383" class="ln s-fis" style="stroke-width:2.5"/>
+<rect x="600" y="350" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="639" y="364" text-anchor="middle" class="t t-xs t-m">CAJA A</text>
+<circle cx="614" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="639" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="664" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="614" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="639" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="664" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="686" y="350" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="725" y="364" text-anchor="middle" class="t t-xs t-m">CAJA B</text>
+<circle cx="700" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="725" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="750" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="700" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="725" cy="402" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><path d="M726 397l-4 6h4l-2 5 5-7h-4l2-4z" style="fill:var(--card)"/>
+<circle cx="750" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="772" y="350" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="811" y="364" text-anchor="middle" class="t t-xs t-m">CAJA C</text>
+<circle cx="786" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="811" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="836" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="786" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="811" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="836" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="858" y="350" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="897" y="364" text-anchor="middle" class="t t-xs t-m">CAJA D</text>
+<circle cx="872" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="897" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="922" cy="382" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="872" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="897" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="922" cy="402" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="506" y="464" width="58" height="26" rx="6" class="c-red" style="fill-opacity:.5"/><text x="535" y="482" text-anchor="middle" class="t t-xs t-b">PON 2</text>
+<line x1="564" y1="477" x2="594" y2="477" class="ln s-fis" style="stroke-width:2.5"/>
+<rect x="600" y="444" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="639" y="458" text-anchor="middle" class="t t-xs t-m">CAJA A</text>
+<circle cx="614" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="639" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="664" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="614" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="639" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="664" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="686" y="444" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="725" y="458" text-anchor="middle" class="t t-xs t-m">CAJA B</text>
+<circle cx="700" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="725" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="750" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="700" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="725" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="750" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="772" y="444" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="811" y="458" text-anchor="middle" class="t t-xs t-m">CAJA C</text>
+<circle cx="786" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="811" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="836" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="786" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="811" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="836" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<rect x="858" y="444" width="78" height="66" rx="6" style="fill:var(--paper);stroke:var(--line)"/><text x="897" y="458" text-anchor="middle" class="t t-xs t-m">CAJA D</text>
+<circle cx="872" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="897" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="922" cy="476" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="872" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="897" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<circle cx="922" cy="496" r="6" style="fill:var(--good);fill-opacity:.8"/>
+<text x="506" y="546" class="t t-s t-b">Un solo último aviso</text><text x="506" y="566" class="t t-s t-m">→ el enchufe o la luz de esa casa: es un evento, no una alarma</text>
+<g class="t t-s"><circle cx="40" cy="610" r="7" style="fill:var(--c-tra);fill-opacity:.85"/><text x="54" y="615">último aviso (sin energía)</text><circle cx="290" cy="610" r="7" style="fill:var(--warm);fill-opacity:.85"/><text x="304" y="615">pérdida de señal (sin luz)</text><circle cx="530" cy="610" r="6" style="fill:var(--good);fill-opacity:.8"/><text x="544" y="615">en línea</text></g></svg></div><figcaption><b>Cuatro patrones, cuatro causas.</b> Cuatro paneles, cada uno con el árbol de dos puertos PON y sus cajas, y las ONT dibujadas como puntos. Arriba a la izquierda, un apagón de barrio: puntos con un rayo (último aviso) repartidos entre cajas de varios puertos, todos en el mismo minuto, y algunos puntos verdes en las mismas cajas (casas en otro circuito o con batería). Arriba a la derecha, un corte de troncal: todos los puntos de un puerto con una cruz (pérdida de señal) y ninguno del otro. Abajo a la izquierda, un corte de ramal: todos los puntos de una sola caja con pérdida de señal. Abajo a la derecha, una sola casa con último aviso, como la casa 1203 del martes. Debajo de cada panel, la conclusión y la acción.</figcaption></figure><div class="prose"><p>El viernes, el patrón no deja dudas: los 340 avisos son de último aviso, llegan entre las 19:30:02 y las 19:30:09, y están repartidos en doce puertos y decenas de cajas, con algunas casas que siguen en línea en medio de las caídas. Es la forma de un corte de electricidad, no de un cable. El NMS abre una sola alarma, «corte de energía en la zona», y ninguna cuadrilla sale a buscar un corte que no existe. Cuando vuelve la luz, a las 04:10 del sábado (se había quemado un transformador), las ONT se encienden solas y la alarma se despeja.</p></div><div class="lab" id="07-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>¿Luz o fibra?</h3></div><p class="hint">Mira el mapa de una OLT de la central Lago: sus puertos, sus cajas y las ONT que acaban de dejar de responder, cada una con su tipo de aviso y su hora. Decide qué pasó: un corte de energía en la zona, un corte de la troncal de un puerto, un corte del ramal de una caja o un problema de una sola casa. Después de cada respuesta verás por qué, y podrás pasar al siguiente caso.</p><style>
+[id="07-lab-2"] svg{min-width:520px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="07-lab-2"] svg .n7b-caja{fill:var(--paper);stroke:var(--line);stroke-width:1}
+[id="07-lab-2"] svg .n7b-tx{fill:var(--muted);font-size:11px}
+[id="07-lab-2"] svg .n7b-pon{fill:var(--ink);font:700 11px var(--f-mono)}
+[id="07-lab-2"] svg .n7b-ok{fill:var(--good);opacity:.75}
+[id="07-lab-2"] svg .n7b-dg{fill:var(--c-tra)}
+[id="07-lab-2"] svg .n7b-los{fill:var(--warm)}
+[id="07-lab-2"] svg .n7b-sym{fill:var(--card)}
+[id="07-lab-2"] svg .n7b-x{stroke:var(--card);stroke-width:1.6}
+[id="07-lab-2"] svg .n7b-fib{stroke:var(--c-fis);stroke-width:2.4}
+</style>
+<p class="hint" id="n7b-caso" aria-live="polite"></p>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n7b-svg" viewBox="0 0 640 330" role="img" aria-label="Mapa de la OLT-LAGO-2: seis puertos PON, cuatro cajas por puerto y las ONT de cada caja con su estado"></svg></div>
+<div class="legend"><span><i style="background:var(--c-tra)"></i>último aviso (se quedó sin energía)</span><span><i style="background:var(--warm)"></i>pérdida de señal (dejó de llegar la luz)</span><span><i style="background:var(--good)"></i>en línea</span></div>
+<div class="readout texto" id="n7b-datos"></div>
+<div class="btns" role="group" aria-label="Tu diagnóstico">
+  <button type="button" data-r="ene">Corte de energía en la zona</button>
+  <button type="button" data-r="tro">Fibra: troncal de un puerto</button>
+  <button type="button" data-r="ram">Fibra: ramal de una caja</button>
+  <button type="button" data-r="una">Problema de una sola casa</button>
+</div>
+<div class="readout texto" id="n7b-out" aria-live="polite"></div>
+<div class="btns"><button type="button" id="n7b-sig" class="primary">Siguiente caso ▶</button></div></div></section>
+<section><h2>Causa raíz y síntomas</h2><div class="prose"><p>Después de correlacionar, cada grupo tiene una alarma que lo encabeza: la <b>causa raíz</b> (<i>root cause</i>). Las demás quedan colgadas de ella como <b>síntomas</b> (<i>symptoms</i>), también llamadas alarmas <b>hijas</b> o <b>suprimidas</b>. Esto cambia la forma de trabajar del NOC de tres maneras.</p><p><b>Se atiende la causa, no los síntomas.</b> Daniela no abre la alarma de la <code>OLT-SUR-3</code>, ni la de sus puertos, ni la de la prueba de servicio. Abre una: «corte de la troncal Sur–centro de datos». Las trescientas restantes siguen ahí, visibles si alguien quiere mirarlas, pero no reclaman atención.</p><p><b>Los síntomas se cierran con la causa.</b> Cuando la cuadrilla empalme la fibra y los enlaces vuelvan, los equipos de la central Sur volverán a contestar y las alarmas hijas se despejarán solas. Si alguna <b>no</b> se despeja (por ejemplo, una OLT que sigue sin responder), eso es una novedad: había un segundo problema escondido bajo el primero, y ahora aparece como alarma propia.</p><p><b>La causa raíz del NMS no es la causa final.</b> El NMS dice «se cortó la troncal de la avenida». Por qué se cortó (una retroexcavadora que no consultó los planos de ductos) es la pregunta del análisis posterior, que el capítulo 12 trata sin buscar culpables. Por eso muchos operadores hablan de <b>causa probable</b> (<i>probable cause</i>) en el momento del incidente y de <b>causa raíz</b> recién al cerrarlo.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región tenía dos enlaces de su core hacia una central, en equipos distintos, y los consideraba redundantes. En el inventario lógico lo eran. Una madrugada, una obra cortó ambos a la vez: iban por el mismo ducto en un tramo de doscientos metros que nadie había mirado. El NMS del operador no tenía esa información, así que mostró dos alarmas «independientes» de enlace caído y trescientas de equipos inalcanzables, y el equipo de guardia tardó cuarenta minutos en descartar que fuera una falla de los routers. Después del incidente, el operador cargó en el inventario los tramos físicos compartidos de sus enlaces principales, escribió la regla de patrón «enlaces del mismo grupo de riesgo caen juntos = corte de cable» y, en dos centrales, contrató una segunda ruta por otra calle. El siguiente corte, meses después, se diagnosticó en un minuto.</p></div></section>
+<section><h2>Enriquecer con el inventario: clientes y servicios afectados</h2><div class="prose"><p>Saber la causa no alcanza: el NOC necesita saber <b>a quién le duele</b>, porque de eso dependen la prioridad, a quién se llama y qué se comunica. «Se cortó la troncal Sur» es una frase técnica. «Unos 12.000 clientes de la central Sur sin servicio, entre ellos 38 empresas con acuerdo de nivel de servicio» es una frase que decide cosas.</p><p>A agregar esa información a la alarma se le llama <b>enriquecer</b> (<i>enrichment</i>). El NMS toma la causa raíz y le pregunta al inventario qué cuelga de ella: qué equipos, qué puertos, qué servicios y de qué clientes. Ese inventario de servicios, con el modelo que dice qué servicio depende de qué recurso, es del OSS, y el curso <a href="https://aaramirez.github.io/oss/10-gestion-de-servicio.html" target="_blank" rel="noopener">OSS</a> lo explica en su capítulo 10 como análisis de impacto. Aquí basta con ver qué recibe el NOC de vuelta.</p></div><figure class="fig fig-arquitectura" id="07-diagrama-5"><div class="lienzo"><svg viewBox="0 0 960 460" style="min-width:760px" role="img" aria-label="La causa enriquecida. A la izquierda, la alarma raíz: corte de la troncal Sur–centro de datos, a las 00:14:03, con los dos enlaces caídos. En el medio, la consulta al inventario del OSS, que recorre el árbol: un router de agregación, dos BNG, seis OLT, sus puertos PON y las ONT. A la derecha, la ficha que recibe el NOC: unos 12.000 clientes residenciales, 38 empresas con acuerdo de nivel de servicio, Internet y voz, el barrio Los Pinos entre los afectados y la cuadrilla de guardia más cercana. Abajo, lo que hace el NOC: prioridad crítica, un solo ticket masivo y un aviso para atención al cliente.">
+<defs><symbol id="n75-srv" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h5M12 17.5h5"/></g></symbol>
+<symbol id="n75-rtr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 9.5h8M14 7.5l2 2-2 2M16 14.5H8M10 12.5l-2 2 2 2"/></g></symbol>
+<symbol id="n75-olt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 10h18M3 14.5h18M6 7.5h.01M6 12.2h.01M6 16.8h.01M10 7.5h7M10 12.2h7M10 16.8h7"/></g></symbol>
+<symbol id="n75-ont" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="10" rx="1.6"/><path d="M8 12h.01M11 12h.01M14 12h.01"/><path d="M12 18v3.5"/><circle cx="12" cy="4.5" r="1.6"/></g></symbol>
+<symbol id="n75-per" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/></g></symbol>
+<symbol id="n75-mon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M6 12l3-3 3 2 5-4"/></g></symbol>
+<symbol id="n75-db" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/></g></symbol>
+<marker id="n75-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker></defs>
+<rect x="10" y="40" width="250" height="250" rx="12" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.6"/><text x="24" y="30" class="t t-xs t-b t-m">LA CORRELACIÓN ENTREGA</text>
+<text x="24" y="68" class="t t-b k-warm">Alarma raíz · crítica</text><text x="24" y="94" class="t t-s t-b">Corte de la troncal</text><text x="24" y="112" class="t t-s t-b">Sur–centro de datos</text><text x="24" y="140" class="t t-s">desde 00:14:03</text><text x="24" y="164" class="t t-s"><tspan class="t-mono">CORE-1</tspan> y <tspan class="t-mono">CORE-2</tspan> → <tspan class="t-mono">AGR-SUR-1</tspan></text><text x="24" y="182" class="t t-s">ambos enlaces caídos</text><text x="24" y="214" class="t t-s t-m">300 alarmas colgadas</text><text x="24" y="232" class="t t-s t-m">como síntomas</text><text x="24" y="270" class="t t-s t-m">pero: ¿a quién le duele?</text>
+<line x1="262" y1="160" x2="318" y2="160" class="ln" style="stroke-width:2" marker-end="url(#n75-f)"/>
+<rect x="320" y="40" width="290" height="250" rx="12" class="d-sis" style="fill-opacity:.4"/><use href="#n75-db" x="334" y="50" width="28" height="28" class="ico"/><text x="370" y="70" class="t t-b">Inventario del OSS</text>
+<rect x="340" y="88" width="250" height="28" rx="6" class="caja"/><text x="350" y="107" class="t t-s t-b">1 router de agregación</text><text x="574" y="107" text-anchor="end" class="t t-xs t-mono t-m">AGR-SUR-1</text>
+<rect x="350" y="124" width="240" height="28" rx="6" class="caja"/><text x="360" y="143" class="t t-s t-b">2 BNG</text><text x="574" y="143" text-anchor="end" class="t t-xs t-mono t-m">BNG-SUR-1 y -2</text>
+<rect x="360" y="160" width="230" height="28" rx="6" class="caja"/><text x="370" y="179" class="t t-s t-b">6 OLT</text><text x="574" y="179" text-anchor="end" class="t t-xs t-mono t-m">OLT-SUR-1 a -6</text>
+<rect x="370" y="196" width="220" height="28" rx="6" class="caja"/><text x="380" y="215" class="t t-s t-b">unos 270 puertos PON</text>
+<rect x="380" y="232" width="210" height="28" rx="6" class="caja"/><text x="390" y="251" class="t t-s t-b">unas 12.000 ONT y sus servicios</text>
+<text x="334" y="282" class="t t-xs t-m">RECORRE EL ÁRBOL HACIA ABAJO</text>
+<line x1="612" y1="160" x2="668" y2="160" class="ln" style="stroke-width:2" marker-end="url(#n75-f)"/>
+<rect x="670" y="40" width="280" height="250" rx="12" class="c-apl"/><text x="684" y="30" class="t t-xs t-b t-m">EL NOC RECIBE</text>
+<text x="686" y="70" class="t t-s t-b">unos 12.000 clientes residenciales</text>
+<text x="686" y="100" class="t t-s t-b">38 empresas con acuerdo de nivel</text>
+<text x="686" y="130" class="t t-s">de servicio (SLA)</text>
+<text x="686" y="160" class="t t-s">servicios: Internet y voz</text>
+<text x="686" y="190" class="t t-s">barrios: Los Pinos y otros de Sur</text>
+<text x="686" y="220" class="t t-s">cuadrilla de guardia: zona Sur</text>
+<text x="686" y="250" class="t t-s">ubicación: cable de la avenida</text>
+<rect x="10" y="320" width="940" height="110" rx="12" class="caja"/>
+<text x="30" y="348" class="t t-xs t-b t-m">LO QUE HACE EL NOC CON LA FICHA</text>
+<use href="#n75-per" x="30" y="362" width="28" height="28" class="ico"/><text x="68" y="378" class="t t-b">Prioridad crítica</text><text x="68" y="398" class="t t-s t-m">por los clientes y los SLA</text>
+<use href="#n75-per" x="340" y="362" width="28" height="28" class="ico"/><text x="378" y="378" class="t t-b">Un solo ticket masivo</text><text x="378" y="398" class="t t-s t-m">las llamadas se suman (cap. 11)</text>
+<use href="#n75-per" x="650" y="362" width="28" height="28" class="ico"/><text x="688" y="378" class="t t-b">Aviso a atención</text><text x="688" y="398" class="t t-s t-m">antes de que llamen (cap. 12)</text>
+<text x="480" y="452" text-anchor="middle" class="t t-s t-m">Cifras de ejemplo. El inventario de servicios y el análisis de impacto son del OSS; el NMS los consulta.</text>
+</svg></div><figcaption><b>La causa, enriquecida.</b> A la izquierda, la alarma raíz tal como la deja la correlación: «corte de la troncal Sur–centro de datos», con su hora y los dos enlaces caídos. En el medio, la consulta al inventario del OSS, que recorre el árbol hacia abajo: un router de agregación, dos BNG, seis OLT y sus puertos PON, y las ONT. A la derecha, la ficha que recibe el NOC: unos 12.000 clientes residenciales, 38 empresas con acuerdo de nivel de servicio, servicios de Internet y voz, el barrio Los Pinos entre los afectados y la cuadrilla de guardia más cercana. Abajo, una franja con lo que hace el NOC con esa ficha: prioridad crítica, un solo ticket masivo y un aviso para atención al cliente.</figcaption></figure><div class="prose"><p>Con la ficha enriquecida, la alarma del miércoles sale del NMS con todo lo que el NOC necesita para empezar: la causa probable, la ubicación aproximada (el cable de la avenida, entre la central Sur y el centro de datos), los clientes y servicios afectados y la prioridad. Desde ahí arranca el manejo del incidente, el ticket masivo al que se suman las llamadas (capítulo 11) y la coordinación con la cuadrilla y con atención (capítulo 12).</p><p>El enriquecimiento depende tanto del inventario como la correlación depende del mapa. Si el inventario dice que la casa de un cliente cuelga de un puerto equivocado, ese cliente no aparece entre los afectados, y cuando llame, atención no sabrá que está dentro del corte.</p></div></section>
+<section><h2>Correlación con aprendizaje automático</h2><div class="prose"><p>Las reglas de topología y de patrón funcionan muy bien para lo que alguien ya conoce. El problema son las combinaciones nuevas: una falla de software que se manifiesta como alarmas raras en equipos que no tienen relación en el mapa, o un patrón que nadie escribió todavía. Para eso, muchas plataformas ofrecen correlación con <b>aprendizaje automático</b> (<i>machine learning</i>), los métodos que encuentran patrones en los datos sin que alguien los programe uno por uno. En el mercado se le suele llamar <b>AIOps</b> (<i>Artificial Intelligence for IT Operations</i>, inteligencia artificial para las operaciones de tecnología).</p><p>Lo que hacen, en general, es aprender del historial. Agrupan alarmas que <b>suelen</b> aparecer juntas aunque nadie haya escrito la regla, detectan que una combinación de alarmas de hoy se parece a la de un incidente pasado y sugieren su causa, o aprenden la dependencia entre dos equipos que el mapa no tenía. Ayudan, y tienen límites que el NOC debe conocer:</p><ul><li><b>Aprenden lo que ya pasó.</b> Si un tipo de corte nunca ocurrió, el modelo no lo reconoce.</li><li><b>Sugieren, no explican.</b> Un agrupamiento que dice «estas 40 alarmas suelen ir juntas» no dice por qué; la regla de topología sí.</li><li><b>Necesitan buenos datos.</b> Con un mapa y un inventario desactualizados, el modelo aprende los mismos errores.</li></ul><p>Por eso lo habitual es combinarlos: reglas de topología y de patrón para lo conocido, y aprendizaje automático como segunda opinión que propone grupos nuevos para que un ingeniero los revise y, si tienen sentido, los convierta en reglas. Cómo se entrenan y se evalúan esos modelos es tema del curso <a href="https://aaramirez.github.io/aprendizaje-estadistico/temario.html" target="_blank" rel="noopener">Aprendizaje automático</a>.</p></div><div class="ml"><b>En la práctica</b><p>Si trabajas en el NOC, cuando la lista se llena, no empieces por la alarma de arriba: busca la más temprana y la más cercana al centro de la red, y pregunta qué tienen en común las demás. Si trabajas en ingeniería o en planta, cada vez que un incidente se diagnostica a mano, escribe la regla que lo habría resuelto solo, y carga en el inventario los tramos físicos que comparten tus enlaces. Si trabajas en atención, cuando muchas llamadas de un barrio llegan juntas, pregunta si las ONT mandaron último aviso: «es la luz» y «es la fibra» son conversaciones muy distintas con el cliente.</p></div><div class="prose"><p>Lo que te llevas de este capítulo es un hábito: <b>correlacionar es preguntar qué tienen en común las alarmas antes de atender cada una.</b> La topología dice quién depende de quién, el tiempo y los patrones dicen qué suele ir junto, el tipo de aviso separa la luz de la fibra, y el inventario convierte la causa en clientes afectados.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué, en el corte del miércoles, casi ninguno de los equipos de la central Sur avisa nada?</summary><p>Porque siguen encendidos pero aislados: la red de gestión viaja por la misma troncal que se cortó, así que sus traps y mensajes no llegan al NMS. El NMS se entera por los vecinos vivos (los routers del core) y por el silencio de los aislados.</p></details><details><summary>¿Qué diferencia hay entre un equipo «caído» y uno «inalcanzable»?</summary><p>Caído es que el equipo falló. Inalcanzable es que el NMS no puede llegar a él porque falló algo en el camino (su padre); el equipo puede estar funcionando.</p></details><details><summary>¿Por qué es peligroso correlacionar solo por tiempo?</summary><p>Porque mete en el mismo grupo alarmas que coinciden en el tiempo pero no tienen relación, como la fuente del <code>BNG-NORTE-2</code>, que quedaría escondida dentro del corte.</p></details><details><summary>¿Qué es un grupo de riesgo compartido y cómo ayudó a diagnosticar el miércoles?</summary><p>Es un conjunto de recursos que pueden fallar juntos por una sola causa, como dos enlaces que van por el mismo cable. Al saber que los dos enlaces hacia el <code>AGR-SUR-1</code> comparten cable, la caída simultánea se interpreta como un corte de cable y no como dos fallas de equipos.</p></details><details><summary>Llegan 340 avisos de último aviso en el mismo minuto, repartidos en doce puertos, con casas que siguen en línea entre ellas. ¿Qué pasó y qué se hace?</summary><p>Un corte de electricidad en la zona: se avisa a los clientes y se espera a la empresa eléctrica; no se manda una cuadrilla a buscar un corte de fibra.</p></details><details><summary>¿Qué agrega el inventario a una causa raíz?</summary><p>Los clientes, servicios y compromisos afectados: cuántos clientes, cuáles son empresas con acuerdo de nivel de servicio, qué servicios dependen del recurso. Con eso se decide la prioridad y la comunicación.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Cómo hace un protocolo de rutas como OSPF o IS-IS para darse cuenta de que perdió a un vecino, y cuánto tarda?<small>Pista: busca «OSPF hello dead interval» y «BFD <a href="https://www.rfc-editor.org/rfc/rfc5880" target="_blank" rel="noopener">RFC 5880</a>».</small></li><li>¿Qué es un OTDR y cómo calcula a qué distancia está un corte de fibra?<small>Pista: busca «reflectómetro óptico en el dominio del tiempo».</small></li><li>¿Qué técnicas de agrupamiento (<i>clustering</i>) se usan para juntar eventos parecidos sin reglas escritas?<small>Pista: busca «event clustering AIOps similarity».</small></li><li>¿Qué es un sistema de información geográfica (GIS) y cómo se usa para saber qué cables pasan por la misma calle?<small>Pista: busca «GIS planta externa fibra ductos».</small></li><li>¿Cómo se diseña una red de gestión fuera de banda y qué cuesta mantenerla?<small>Pista: busca «out-of-band management network design».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://aaramirez.github.io/telco/45-cuando-se-corta-la-fibra.html" target="_blank" rel="noopener">Cuando se corta la fibra, capítulo 45 de Cómo funciona un telco <small>lectura</small></a><a class="vid" href="https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/networkreachability.html" target="_blank" rel="noopener">Equipos inalcanzables y dependencias en Nagios (inglés) <small>referencia</small></a><a class="vid" href="https://prometheus.io/docs/alerting/latest/alertmanager/" target="_blank" rel="noopener">Alertmanager: agrupar, inhibir y silenciar (inglés) <small>referencia</small></a><a class="vid" href="https://aaramirez.github.io/oss/10-gestion-de-servicio.html" target="_blank" rel="noopener">Gestión de servicio, capítulo 10 del curso OSS <small>lectura</small></a><a class="vid" href="https://aaramirez.github.io/ont/10-diagnostico-optico.html" target="_blank" rel="noopener">El diagnóstico óptico de la ONT, capítulo 10 del curso ONT <small>lectura</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const raiz=document.querySelector('[id="07-lab-1"]');
+  // alarmas: [hora, equipo, texto, clase]
+  const AL=[];
+  const add=(h,e,t,c)=>AL.push({h:h,e:e,t:t,c:c});
+  add('23:50:12','OLT-ESTE-4','temperatura alta en la tarjeta 2','nada');
+  ['CORE-1','CORE-2'].forEach((r,i)=>{add('00:14:0'+(3+i),r,'puerto hacia AGR-SUR-1 caído','core');add('00:14:0'+(3+i),r,'pérdida de señal óptica','core');add('00:14:1'+(4+i),r,'vecino de rutas AGR-SUR-1 perdido','core');});
+  const SUR=['AGR-SUR-1','BNG-SUR-1','BNG-SUR-2','OLT-SUR-1','OLT-SUR-2','OLT-SUR-3','OLT-SUR-4','OLT-SUR-5','OLT-SUR-6','SWG-SUR-1','ENE-SUR-1','AMB-SUR-1'];
+  SUR.forEach((e,i)=>add('00:14:'+(40+i),e,'equipo inalcanzable','sur'));
+  for(let o=1;o<=6;o++)for(let p=1;p<=45;p++)add('00:15:'+String(5+Math.floor((o*45+p)/12)).padStart(2,'0'),'OLT-SUR-'+o,'puerto PON '+p+' sin datos','sur');
+  for(let k=1;k<=10;k++)add('00:14:'+(30+k*2),'prueba-sur-'+k,'prueba de servicio falla','serv');
+  add('00:14:58','RADIUS','BNG-SUR-1 dejó de enviar contabilidad','serv');add('00:15:01','RADIUS','BNG-SUR-2 dejó de enviar contabilidad','serv');
+  add('00:15:10','BNG-NORTE-2','falla la fuente de energía 2','nada');
+  AL.sort((a,b)=>a.h<b.h?-1:a.h>b.h?1:0);
+  const enVentana=a=>a.h>='00:14:00'&&a.h<='00:16:07';
+  function calc(){
+    const T=$('#n7a-top').checked, W=$('#n7a-tie').checked, P=$('#n7a-pat').checked;
+    // cada alarma recibe un grupo
+    const g=AL.map((a,i)=>'a'+i);
+    AL.forEach((a,i)=>{
+      if(T&&a.c==='sur')g[i]='AGR';
+      if(T&&a.c==='core')g[i]='P-'+a.e;
+      if(P&&a.c==='core')g[i]='CAUSA';
+      if(P&&a.c==='serv')g[i]='CAUSA';
+      if(P&&T&&a.c==='sur')g[i]='CAUSA';
+    });
+    if(W){AL.forEach((a,i)=>{if(enVentana(a))g[i]='VENTANA';});}
+    const grupos={};AL.forEach((a,i)=>{(grupos[g[i]]=grupos[g[i]]||[]).push(a);});
+    const items=Object.keys(grupos).map(k=>({k:k,al:grupos[k],h:grupos[k][0].h}));
+    items.sort((a,b)=>a.h<b.h?-1:1);
+    const n=items.length;
+    const bngOculta=W&&grupos['VENTANA']&&grupos['VENTANA'].some(a=>a.e==='BNG-NORTE-2');
+    // mapa
+    const est=e=>{
+      const mios=AL.map((a,i)=>[a,g[i]]).filter(([a])=>a.e===e);
+      if(!mios.length)return '';
+      if(e==='BNG-NORTE-2'||e==='OLT-ESTE-4'){if(bngOculta&&e==='BNG-NORTE-2')return 'oculta';return 'aparte';}
+      const gr=mios[0][1];
+      if(gr==='CAUSA'||gr==='VENTANA'){return (e==='CORE-1'||e==='CORE-2')&&(gr==='CAUSA'||mios[0][0]===AL.find(x=>enVentana(x)))?'raiz':'sin';}
+      if(gr==='AGR')return e==='AGR-SUR-1'?'al':'sin';
+      return 'al';
+    };
+    let h='';
+    const nodo=(x,y,w,e,lab)=>{const c=est(e);h+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="28" rx="6" class="n7a-n '+c+'"/><text x="'+(x+w/2)+'" y="'+(y+18)+'" text-anchor="middle" class="n7a-t'+(c==='raiz'?' inv':'')+'">'+(lab||e)+'</text>';};
+    h+='<text x="8" y="16" class="n7a-s">CENTRO DE DATOS</text>';
+    h+='<path d="M150 46 C150 80 300 80 312 100 M330 46 C330 80 320 80 318 100 M315 100 V128" class="n7a-fib"/>';
+    h+='<path d="M306 106 l18 12 M306 118 l18 -12" class="n7a-cut"/>';
+    h+='<text x="334" y="116" class="n7a-s">troncal cortada</text>';
+    nodo(100,18,100,'CORE-1');nodo(280,18,100,'CORE-2');
+    nodo(265,128,100,'AGR-SUR-1');
+    const kids=SUR.slice(1);
+    kids.forEach((e,i)=>{const x=6+i*57;h+='<path d="M315 156 V172 H'+(x+26)+' V186" class="n7a-l"/>';nodo(x,186,53,e,e.replace('-SUR-','·'));});
+    h+='<text x="8" y="246" class="n7a-s">CENTRAL SUR (12 equipos, 270 puertos PON)</text>';
+    h+='<text x="452" y="16" class="n7a-s">OTRAS CENTRALES</text>';
+    nodo(450,30,110,'BNG-NORTE-2');nodo(450,78,110,'OLT-ESTE-4');
+    h+='<text x="452" y="134" class="n7a-s">pruebas y RADIUS: '+(P||W?'agrupados':'sueltos')+'</text>';
+    $('#n7a-svg').innerHTML=h;
+    // lista
+    const L=$('#n7a-lista');let li='';
+    items.slice(0,8).forEach(it=>{
+      const a=it.al[0], esC=it.k==='CAUSA'||it.k==='VENTANA', apart=(a.c==='nada'&&it.al.length===1);
+      const txt=it.k==='CAUSA'?'Corte de la troncal Sur–centro de datos (enlaces del mismo cable)':it.k==='VENTANA'?'Grupo de 00:14 a 00:16 (encabeza: '+a.e+', '+a.t+')':it.k==='AGR'?'AGR-SUR-1 inalcanzable, con sus hijos':a.e+': '+a.t;
+      li+='<li class="'+(esC?'raiz':apart?'aparte':'')+'"><span class="h">'+a.h+'</span><span>'+txt+'</span><span class="c">'+(it.al.length>1?'+'+(it.al.length-1):'')+'</span></li>';
+    });
+    if(n>8)li+='<li><span class="h"></span><span>… y '+(n-8)+' líneas más</span><span></span></li>';
+    L.innerHTML=li;
+    let msg;
+    if(!T&&!W&&!P)msg='<span class="warn">Sin correlación, Daniela tiene '+n+' alarmas sueltas. La que encabeza la lista es una temperatura de antes del corte.</span>';
+    else if(bngOculta)msg='<span class="warn">La ventana de tiempo juntó todo lo que empezó entre 00:14 y 00:16, incluida la fuente del BNG-NORTE-2, que no tiene nada que ver con el corte. Nadie la va a mirar hasta que el corte se repare. El tiempo sugiere; la topología o el patrón confirman.</span>';
+    else if(T&&P)msg='<span class="ok">Queda una causa raíz, el corte de la troncal, con 300 alarmas colgadas, y las dos alarmas sin relación siguen a la vista para atenderlas.</span>';
+    else if(T)msg='<span>La topología colgó los equipos inalcanzables y sus puertos del AGR-SUR-1, pero quedan sueltos los dos enlaces del core, las pruebas y el RADIUS. Falta saber que los dos enlaces van por el mismo cable.</span>';
+    else msg='<span>El patrón juntó los enlaces del mismo cable, las pruebas y el RADIUS, pero sin el mapa no sabe que las 282 alarmas de la central Sur cuelgan del AGR-SUR-1.</span>';
+    $('#n7a-out').innerHTML='<span class="big">'+n+' cosa'+(n===1?'':'s')+' para atender, de 302 alarmas</span>'+msg;
+  }
+  ['#n7a-top','#n7a-tie','#n7a-pat'].forEach(q=>$(q).addEventListener('change',calc));
+  calc();
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const raiz=document.querySelector('[id="07-lab-2"]');
+  const P=6,C=4,K=7;
+  // estado(p,c,k) -> 'ok'|'dg'|'los'
+  const CASOS=[
+    {n:'Viernes, 19:30',r:'ene',hora:['19:30:02','19:30:09'],f:(p,c,k)=>((p*7+c*3+k*5)%9===0)?'ok':'dg',
+     x:'Son últimos avisos, repartidos en todos los puertos y casi todas las cajas, en siete segundos, con algunas casas en línea entre ellas (están en otro circuito eléctrico o tienen una batería). Es la forma de un corte de electricidad en el barrio: se avisa a los clientes y se espera a la empresa eléctrica. No sale ninguna cuadrilla.'},
+    {n:'Una madrugada, 03:12',r:'tro',hora:['03:12:44','03:12:44'],f:(p,c,k)=>p===3?'los':'ok',
+     x:'Todas las ONT del PON 4, en las cuatro cajas, perdieron la luz en el mismo segundo y sin último aviso; los demás puertos están bien. Lo único que esas ONT tienen en común es la troncal entre la OLT y el primer splitter (o el propio puerto): sale una cuadrilla con un OTDR para medir dónde está el corte.'},
+    {n:'Una tarde, 16:48',r:'ram',hora:['16:48:21','16:48:21'],f:(p,c,k)=>p===1&&c===2?'los':'ok',
+     x:'Pierden la luz, en el mismo segundo, todas las ONT de la caja C del PON 2 y ninguna de las otras cajas del mismo puerto. La troncal funciona (las otras cajas siguen en línea): el corte está en el ramal que llega a esa caja o en su splitter.'},
+    {n:'Martes, 14:05',r:'una',hora:['14:05:31','14:05:31'],f:(p,c,k)=>p===4&&c===1&&k===3?'dg':'ok',
+     x:'Un solo último aviso. Como la casa 1203 del martes: alguien desenchufó la ONT, se apagó una regleta o se cortó la luz en esa casa. Es un evento, no una alarma: queda registrado por si el cliente llama.'},
+    {n:'Un domingo, 10:20',r:'una',hora:['10:20:05','10:20:05'],f:(p,c,k)=>p===0&&c===3&&k===5?'los':'ok',
+     x:'Una sola ONT perdió la luz sin último aviso: el equipo sigue encendido, pero no le llega la luz. Es un problema de esa casa, pero de fibra: la acometida, un conector o un latiguillo pisado. Si el cliente llama, se revisa la potencia y, si hace falta, se manda un técnico a esa casa.'},
+    {n:'Un jueves, 21:05',r:'ene',hora:['21:05:10','21:05:14'],f:(p,c,k)=>p===2&&c===0&&k!==6?'dg':'ok',
+     x:'Toda una caja cae a la vez, y eso parece un corte de ramal… pero son últimos avisos, no pérdidas de señal, y una ONT de la caja sigue en línea. Las ONT se quedaron sin energía: se cortó la luz en esa manzana (un transformador, por ejemplo). Un ramal cortado no deja una ONT en línea ni produce últimos avisos.'}
+  ];
+  const NOM={ene:'un corte de energía en la zona',tro:'un corte de la troncal de un puerto',ram:'un corte del ramal de una caja',una:'un problema de una sola casa'};
+  let i=0;
+  function dibujar(){
+    const cs=CASOS[i];
+    let h='',dg=0,los=0;const pts=new Set(),cjs=new Set();
+    for(let p=0;p<P;p++){
+      const y=12+p*52;
+      h+='<text x="8" y="'+(y+26)+'" class="n7b-pon">PON '+(p+1)+'</text><line x1="52" y1="'+(y+22)+'" x2="70" y2="'+(y+22)+'" class="n7b-fib"/>';
+      for(let c=0;c<C;c++){
+        const x=72+c*142;
+        h+='<rect x="'+x+'" y="'+y+'" width="134" height="44" rx="6" class="n7b-caja"/><text x="'+(x+6)+'" y="'+(y+13)+'" class="n7b-tx">caja '+'ABCD'[c]+'</text>';
+        for(let k=0;k<K;k++){
+          const s=cs.f(p,c,k), cx=x+14+k*17.5, cy=y+29;
+          if(s==='ok')h+='<circle cx="'+cx+'" cy="'+cy+'" r="5.5" class="n7b-ok"/>';
+          else if(s==='dg'){dg++;pts.add(p);cjs.add(p+'-'+c);h+='<circle cx="'+cx+'" cy="'+cy+'" r="7" class="n7b-dg"/><path d="M'+(cx+1)+' '+(cy-5)+'l-4 6h4l-2 5 5-7h-4l2-4z" class="n7b-sym"/>';}
+          else{los++;pts.add(p);cjs.add(p+'-'+c);h+='<circle cx="'+cx+'" cy="'+cy+'" r="7" class="n7b-los"/><path d="M'+(cx-3)+' '+(cy-3)+'l6 6M'+(cx+3)+' '+(cy-3)+'l-6 6" class="n7b-x"/>';}
+        }
+      }
+    }
+    $('#n7b-svg').innerHTML=h;
+    $('#n7b-caso').textContent='Caso '+(i+1)+' de '+CASOS.length+' · '+cs.n+' · OLT-LAGO-2 (cada punto es una ONT; se muestran 6 de sus puertos)';
+    $('#n7b-datos').innerHTML='<span>Últimos avisos: '+dg+' · Pérdidas de señal: '+los+'</span><span>Puertos con ONT caídas: '+pts.size+' · Cajas con ONT caídas: '+cjs.size+'</span><span>Primer aviso: '+cs.hora[0]+' · último: '+cs.hora[1]+'</span>';
+    $('#n7b-out').innerHTML='<span>Elige tu diagnóstico.</span>';
+    raiz.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  }
+  raiz.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{
+    raiz.querySelectorAll('[data-r]').forEach(o=>o.setAttribute('aria-pressed',o===b?'true':'false'));
+    const cs=CASOS[i], ok=b.dataset.r===cs.r;
+    $('#n7b-out').innerHTML='<span class="'+(ok?'ok':'warn')+'">'+(ok?'Correcto: es '+NOM[cs.r]+'.':'No: es '+NOM[cs.r]+'.')+'</span><span>'+cs.x+'</span>';
+  }));
+  $('#n7b-sig').addEventListener('click',()=>{i=(i+1)%CASOS.length;dibujar();});
+  dibujar();
+})();
+</script>
+</body>
+</html>

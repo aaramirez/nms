@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Descubrimiento y topología · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="descubrimiento-y-topologia">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 02 DE 13</span><h1>Descubrimiento y topología: el mapa que se dibuja solo</h1><p class="lede">Antes de vigilar un equipo hay que saber que existe, qué es y con quién está conectado. Este capítulo muestra cómo el NMS recorre la red de gestión, identifica cada equipo, le pregunta por sus vecinos y arma el mapa de dependencias del que depende todo lo demás.</p></header>
+<section><div class="prose"><p>Miércoles, 00:14. Una retroexcavadora que trabaja de noche en una avenida corta el cable de fibra troncal que une la central Sur con el centro de datos de Fibra Ejemplo. Son las 00:14:03. En los dos minutos siguientes llegan al NMS más de 3.000 eventos: los dos routers del core avisan que se cayó su enlace hacia la central Sur, el router de agregación de la central Sur deja de responder, después sus seis OLT, después los dos BNG, y detrás de ellos miles de avisos de pérdida de sesión. En la pantalla de Daniela, la operadora del turno de noche, la lista de alarmas se llena más rápido de lo que puede leerla.</p><p>Lo que salva esa noche no es una herramienta mágica: es un mapa que el NMS armó semanas antes, sin que nadie lo dibujara a mano. En ese mapa dice que las seis OLT de la central Sur cuelgan del router de agregación, y que el router llega al centro de datos por dos enlaces, uno a <code>CORE-1</code> y otro a <code>CORE-2</code>, que viajan por el mismo cable. Con eso, el NMS puede decir algo mucho más útil que «3.000 problemas»: <b>«un problema, el cable troncal de la central Sur; todo lo demás son consecuencias»</b>.</p><p>Este capítulo cuenta cómo se arma ese mapa. Primero hay que <b>encontrar</b> los equipos; después, <b>saber qué es</b> cada uno; luego, <b>preguntarle a cada uno con quién está conectado</b>; y al final, convertir esas conexiones en una lista de <b>quién depende de quién</b>. El capítulo 7, el de la correlación, usa este mapa para reducir la tormenta del miércoles a una sola causa.</p></div></section>
+<section><h2>Descubrir: barridos de direcciones, SNMP y credenciales</h2><div class="analogia"><b>Imagínalo así</b><p>Piensa en un censo. El censista no sabe quién vive en el barrio: recorre las calles casa por casa y toca cada timbre. Si alguien abre, anota que esa casa está habitada; si además lo dejan pasar, llena el formulario completo: cuántas personas, qué edades, en qué trabajan. Hay casas donde nadie abre aunque haya gente, y casas donde abren pero no quieren contestar. Y el censista lleva una credencial que lo autoriza a preguntar: sin ella, nadie le responde.</p></div><div class="prose"><p>El <b>descubrimiento</b> (<i>discovery</i>) de un NMS hace ese mismo recorrido sobre la red de gestión. Tiene tres pasos.</p><p><b>1. El barrido</b> (<i>sweep</i>). El NMS recibe una lista de rangos de direcciones donde puede haber equipos, por ejemplo la red de gestión de Fibra Ejemplo, <code>10.10.0.0/16</code>. La anotación <code>/16</code> dice cuántas direcciones abarca: 65.536 en este caso. Para no recorrerla entera de una vez, el operador la reparte en un bloque por central; en este capítulo, la central Norte usa el bloque <code>10.10.2.0/24</code>, de 256 direcciones. El NMS le manda a cada dirección un <b>ping</b> (un mensaje de eco de <b>ICMP</b>, <i>Internet Control Message Protocol</i>, protocolo de mensajes de control de Internet) y anota cuáles contestan. Es el «¿hay alguien?» del censista.</p><p><b>2. La pregunta por SNMP.</b> A cada dirección que contestó, el NMS le hace una pregunta por <b>SNMP</b> (<i>Simple Network Management Protocol</i>, protocolo simple de gestión de red), el protocolo con que se vigila a casi todos los equipos de red (capítulo 3). Pide tres datos que todo equipo con SNMP tiene en el mismo lugar: su nombre, su descripción y su identificador de modelo. Si el equipo responde, ya no es «una dirección que contesta»: es un equipo con nombre y apellido.</p><p><b>3. Las credenciales</b> (<i>credentials</i>). Un equipo no le contesta por SNMP a cualquiera. En la versión 2c del protocolo hace falta conocer la <b>comunidad</b> (<i>community</i>), una palabra que funciona como contraseña compartida; en la versión 3, un usuario con su clave. El NMS guarda una lista de credenciales y las prueba en orden con cada equipo nuevo hasta que una funciona, y desde entonces recuerda cuál es la de ese equipo. Si ninguna sirve, el equipo queda como «responde al ping, pero no se deja identificar».</p></div><figure class="fig fig-flujo" id="02-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="El descubrimiento de un equipo como diagrama de secuencia entre el motor de descubrimiento del NMS y la dirección 10.10.2.13 de la central Norte. Barrido: el NMS manda un ping y recibe la respuesta. Identificación: pregunta por SNMP con la comunidad equivocada y no recibe nada; tras esperar 3 segundos, prueba con la segunda comunidad y recibe sysName OLT-NORTE-3, sysDescr y sysObjectID 1.3.6.1.4.1.32473.1.1.16. Vecinos: recorre la tabla de vecinos LLDP y recibe el vecino AGR-NORTE-1, puerto 12. Al final, el NMS escribe el equipo en el inventario descubierto con su plantilla de OLT. A la derecha, las fases: el barrido tarda milisegundos y la identificación, segundos, por las esperas de las credenciales equivocadas.">
+  <defs>
+    <marker id="n21-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+    <marker id="n21-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n21-fl-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+  </defs>
+  <style>.n21-c{font-size:12px}</style>
+  <rect x="80" y="14" width="220" height="54" rx="10" class="c-apl"/>
+  <text x="190" y="38" text-anchor="middle" class="t t-b">Motor de descubrimiento</text>
+  <text x="190" y="57" text-anchor="middle" class="t n21-c">NMS, en el centro de datos</text>
+  <rect x="500" y="14" width="220" height="54" rx="10" class="caja"/>
+  <text x="610" y="38" text-anchor="middle" class="t t-mono t-b">10.10.2.13</text>
+  <text x="610" y="57" text-anchor="middle" class="t n21-c t-m">¿quién vive aquí?</text>
+  <line x1="190" y1="68" x2="190" y2="470" class="vida"/>
+  <line x1="610" y1="68" x2="610" y2="470" class="vida"/>
+
+  <text x="400" y="96" text-anchor="middle" class="t n21-c">① ping (eco ICMP)</text>
+  <line x1="190" y1="102" x2="607" y2="102" class="ln s-red" style="stroke-width:2.2" marker-end="url(#n21-fl-red)"/>
+  <text x="400" y="124" text-anchor="middle" class="t n21-c">② respuesta en 2 ms: hay alguien</text>
+  <line x1="610" y1="130" x2="193" y2="130" class="ln s-red" style="stroke-width:2.2" marker-end="url(#n21-fl-red)"/>
+
+  <text x="400" y="168" text-anchor="middle" class="t n21-c">③ SNMP GET sistema · comunidad n.º 1</text>
+  <line x1="190" y1="174" x2="520" y2="174" class="ln s-warm ln-d" style="stroke-width:2" marker-end="url(#n21-fl-w)"/>
+  <path d="M528 166 l14 14 m0 -14 l-14 14" class="ln s-warm" style="stroke-width:2.4"/>
+  <text x="548" y="196" class="t n21-c k-warm">descartada: comunidad equivocada</text>
+  <text x="200" y="214" class="t n21-c t-m">④ … espera 3 s sin respuesta …</text>
+  <text x="400" y="246" text-anchor="middle" class="t n21-c">⑤ SNMP GET sistema · comunidad n.º 2</text>
+  <line x1="190" y1="252" x2="607" y2="252" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n21-fl-apl)"/>
+  <text x="400" y="274" text-anchor="middle" class="t n21-c">⑥ sysName = OLT-NORTE-3 · sysDescr = Marca A GPON OLT</text>
+  <text x="400" y="292" text-anchor="middle" class="t n21-c t-mono">sysObjectID = 1.3.6.1.4.1.32473.1.1.16</text>
+  <line x1="610" y1="300" x2="193" y2="300" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n21-fl-apl)"/>
+
+  <text x="400" y="338" text-anchor="middle" class="t n21-c">⑦ SNMP: recorre la tabla de vecinos (LLDP-MIB)</text>
+  <line x1="190" y1="344" x2="607" y2="344" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n21-fl-apl)"/>
+  <text x="400" y="366" text-anchor="middle" class="t n21-c">⑧ vecino: AGR-NORTE-1, puerto 12</text>
+  <line x1="610" y1="372" x2="193" y2="372" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n21-fl-apl)"/>
+
+  <rect x="40" y="398" width="300" height="62" rx="10" class="c-enl"/>
+  <text x="190" y="422" text-anchor="middle" class="t t-b">Inventario descubierto</text>
+  <text x="190" y="442" text-anchor="middle" class="t n21-c">OLT · central Norte · plantilla «OLT marca A»</text>
+  <line x1="190" y1="376" x2="190" y2="394" class="ln" style="stroke-width:1.6"/>
+
+  <path d="M770 92v44" class="ln s-red" style="stroke-width:3"/>
+  <text x="780" y="110" class="t t-xs t-b k-red">BARRIDO</text>
+  <text x="780" y="128" class="t n21-c t-m">milisegundos</text>
+  <path d="M770 156v150" class="ln s-apl" style="stroke-width:3"/>
+  <text x="780" y="222" class="t t-xs t-b k-apl">IDENTIFICACIÓN</text>
+  <text x="780" y="240" class="t n21-c t-m">segundos: cada</text>
+  <text x="780" y="256" class="t n21-c t-m">credencial mala</text>
+  <text x="780" y="272" class="t n21-c t-m">cuesta una espera</text>
+  <path d="M770 326v52" class="ln s-apl" style="stroke-width:3"/>
+  <text x="780" y="348" class="t t-xs t-b k-apl">VECINOS</text>
+  <text x="780" y="366" class="t n21-c t-m">una tabla</text>
+  <text x="450" y="505" text-anchor="middle" class="t n21-c t-m">Las preguntas viajan por la red de gestión 10.10.0.0/16; la central Norte usa el bloque 10.10.2.0/24.</text>
+</svg></div><figcaption><b>El descubrimiento de un equipo, paso a paso.</b> Dos participantes: el motor de descubrimiento del NMS y una dirección del bloque de la central Norte, <code>10.10.2.13</code>; el tiempo corre hacia abajo. En el barrido (① y ②), un ping y su respuesta: hay alguien. En la identificación (③ a ⑥), el NMS pregunta por SNMP con la primera comunidad de su lista y no recibe nada (el equipo descarta las preguntas con una comunidad equivocada), espera, prueba con la segunda y recibe su nombre, su descripción y su identificador de modelo. En los vecinos (⑦ y ⑧) recorre la tabla de vecinos del equipo. Al final escribe el equipo en el inventario descubierto. A la derecha, cuánto cuesta cada fase: lo caro son las esperas por las credenciales equivocadas.</figcaption></figure><div class="prose"><p>Dos detalles prácticos cambian mucho el resultado.</p><p><b>El ping no es una prueba segura.</b> Muchos equipos, sobre todo los que dan servicio a clientes como un <b>BNG</b> (<i>Broadband Network Gateway</i>, puerta de enlace de banda ancha), no contestan el ping por política de seguridad. Si el NMS solo pregunta por SNMP a los que contestan el ping, esos equipos quedan afuera del mapa. Por eso los NMS permiten configurar que se pruebe SNMP aunque el ping no responda, a cambio de un barrido más lento.</p><p><b>El barrido no debe molestar.</b> Un NMS que manda miles de pruebas por segundo puede parecer un ataque a los ojos de un cortafuegos, o cargar a equipos con procesadores modestos. Los barridos se hacen a un ritmo limitado, de noche y solo sobre los rangos propios. Y nunca sobre redes ajenas: barrer direcciones que no son tuyas es justamente lo que hace un atacante para buscar víctimas.</p><p>Hay un segundo método que muchos NMS combinan con el barrido: el <b>descubrimiento por semillas</b> (<i>seed-based discovery</i>). Se le da al NMS un solo equipo conocido, por ejemplo el router <code>CORE-1</code>, y desde ahí sigue a los vecinos: le pregunta a <code>CORE-1</code> con quién está conectado, va a cada uno de esos vecinos, les pregunta lo mismo, y así hasta recorrer toda la red. Es como el censista que, en lugar de tocar todas las puertas, pregunta en cada casa «¿quiénes son sus vecinos?». Encuentra solo lo que está conectado, pero no pierde tiempo en direcciones vacías.</p><p>Prueba el barrido con la central Norte. Fíjate en lo que pasa con el BNG que no contesta el ping y con la comunidad equivocada.</p></div><div class="lab" id="02-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Barrido de red</h3></div><p class="hint">Elige el rango, las credenciales que conoce el NMS y si prueba SNMP aunque el ping no responda. Aprieta «Descubrir» y mira cómo se recorren las 256 direcciones del bloque de la central Norte y cómo se arma el mapa con lo que se identificó. Abajo verás cuánto tardó y qué quedó sin identificar.</p><style>
+[id="02-lab-1"] svg{min-width:300px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="02-lab-1"] .n2a-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px;align-items:start}
+@media (max-width:620px){[id="02-lab-1"] .n2a-grid{grid-template-columns:1fr}}
+[id="02-lab-1"] svg .n2a-v{fill:var(--paper);stroke:var(--line);stroke-width:.6}
+[id="02-lab-1"] svg .n2a-p{fill:var(--grid)}
+[id="02-lab-1"] svg .n2a-s{fill:var(--warm)}
+[id="02-lab-1"] svg .n2a-i{fill:var(--c-enl)}
+[id="02-lab-1"] svg .n2a-act{fill:var(--accent)}
+[id="02-lab-1"] svg .n2a-fuera{fill:var(--line);opacity:.35}
+[id="02-lab-1"] svg .n2a-t{fill:var(--ink);font-size:12px}
+[id="02-lab-1"] svg .n2a-tm{fill:var(--muted);font-size:12px}
+[id="02-lab-1"] svg .n2a-caja{fill:var(--c-enl-s);stroke:var(--c-enl);stroke-width:1.4}
+[id="02-lab-1"] svg .n2a-cajas{fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.4;stroke-dasharray:4 3}
+[id="02-lab-1"] svg .n2a-rol{fill:var(--muted);font:700 11px var(--f-display);letter-spacing:.06em}
+[id="02-lab-1"] svg .n2a-nom{fill:var(--ink);font:600 12px var(--f-mono)}
+[id="02-lab-1"] .n2a-chk{display:flex;gap:8px;align-items:center;font:500 .88rem var(--f-display)}
+</style>
+<div class="opciones">
+  <label>Rango que barre el NMS
+    <select id="n2a-rango">
+      <option value="24">10.10.2.0/24 · toda la central Norte (256)</option>
+      <option value="25">10.10.2.0/25 · solo la primera mitad (128)</option>
+    </select></label>
+  <label>Credenciales que conoce el NMS
+    <select id="n2a-cred">
+      <option value="ok">La comunidad de Fibra Ejemplo</option>
+      <option value="pub">Solo la de fábrica («public»)</option>
+      <option value="ambas">Primero la de fábrica, después la de Fibra Ejemplo</option>
+    </select></label>
+</div>
+<label class="n2a-chk"><input type="checkbox" id="n2a-sinping"> Probar SNMP aunque la dirección no responda el ping</label>
+<div class="btns">
+  <button type="button" id="n2a-ir" class="primary">Descubrir</button>
+  <button type="button" id="n2a-limpia">Borrar el mapa</button>
+</div>
+<div class="n2a-grid">
+  <div class="lab-desliza"><svg id="n2a-svg" viewBox="0 0 330 360" role="img" aria-label="Las 256 direcciones del bloque 10.10.2.0/24 en una cuadrícula de 16 por 16, coloreadas según el resultado del barrido"></svg></div>
+  <div class="lab-desliza"><svg id="n2a-mapa" viewBox="0 0 360 360" role="img" aria-label="El mapa de la central Norte con los equipos identificados, agrupados por rol"></svg></div>
+</div>
+<div class="legend"><span><i style="background:var(--c-enl)"></i>identificado por SNMP</span><span><i style="background:var(--warm)"></i>responde, sin identificar</span><span><i style="background:var(--grid)"></i>probada, sin respuesta</span></div>
+<div class="readout texto" id="n2a-out" aria-live="polite"></div></div></section>
+<section><h2>Identificar el equipo: fabricante, modelo y rol</h2><div class="prose"><p>Cuando un equipo contesta por SNMP, el NMS le pide tres datos del grupo «sistema», que todo equipo con SNMP tiene en el mismo lugar del árbol de identificadores (el capítulo 3 explica cómo se lee ese árbol):</p><div class="tbl"><table><thead><tr><th>Dato</th><th>Identificador (OID)</th><th>Ejemplo en la <code>OLT-NORTE-3</code></th></tr></thead><tbody><tr><td><code>sysDescr</code>: la descripción libre del equipo</td><td><code>1.3.6.1.2.1.1.1.0</code></td><td><code>Marca A GPON OLT, software 4.2.1</code></td></tr><tr><td><code>sysObjectID</code>: el identificador del modelo</td><td><code>1.3.6.1.2.1.1.2.0</code></td><td><code>1.3.6.1.4.1.32473.1.1.16</code></td></tr><tr><td><code>sysName</code>: el nombre que le puso el operador</td><td><code>1.3.6.1.2.1.1.5.0</code></td><td><code>OLT-NORTE-3</code></td></tr></tbody></table></div><p>El más importante es el segundo. El <b>sysObjectID</b> es un número que el fabricante le da a cada modelo, y empieza siempre con el número del fabricante: todo lo que va debajo de <code>1.3.6.1.4.1</code> son ramas de empresas, y el número que sigue identifica a una en particular. Ese número es el <b>PEN</b> (<i>Private Enterprise Number</i>, número privado de empresa) y lo reparte la <b>IANA</b> (<i>Internet Assigned Numbers Authority</i>, autoridad de números asignados de Internet), que publica la lista completa. En el ejemplo usamos el 32473, que la IANA reservó justamente para documentación y ejemplos; los equipos reales llevan el de su fabricante.</p><p>Con el sysObjectID, el NMS busca en su catálogo qué es ese equipo y le aplica una <b>plantilla</b> (<i>template</i>): la lista de cosas que hay que vigilar en ese tipo de equipo, con sus umbrales. Una plantilla de OLT dice «vigila los puertos PON, la potencia óptica, la temperatura de las tarjetas y el enlace de subida». Una de router de agregación dice «vigila las interfaces, la memoria y los vecinos de enrutamiento». Por eso un equipo que el NMS no reconoce es un problema: queda vigilado con lo mínimo (si responde, cuánto tráfico pasa por sus puertos) y se pierde todo lo propio de su modelo.</p><p>Para un inventario más fino, el NMS recorre además la <b>ENTITY-MIB</b>, una tabla estándar donde el equipo describe sus piezas físicas: el chasis, cada tarjeta, cada fuente de energía y cada módulo óptico, con su modelo y su <b>número de serie</b> (<i>serial number</i>). Así el NMS sabe no solo que la <code>OLT-NORTE-3</code> existe, sino que tiene tal tarjeta en tal ranura.</p><h3>El rol: qué hace el equipo en la red</h3><p>Que dos equipos sean del mismo modelo no quiere decir que cumplan el mismo papel. El <b>rol</b> (<i>role</i>) dice qué hace un equipo en la red: OLT, agregación, BNG, core, switch de gestión, energía. El NMS lo necesita para elegir umbrales (un enlace de core al 80 % preocupa más que el de un switch de oficina), para agrupar en los tableros y, sobre todo, para armar las dependencias del final del capítulo.</p><p>El rol rara vez lo informa el equipo. Sale de una regla, y la más usada es la <b>convención de nombres</b> (<i>naming convention</i>). En Fibra Ejemplo todo equipo se llama con su función, su central y un número, en mayúsculas: <code>OLT-NORTE-3</code>, <code>AGR-NORTE-1</code>, <code>BNG-NORTE-2</code>. Una regla de tres líneas en el NMS lee el nombre, lo parte por los guiones y deduce el rol y la central. Por eso los operadores son estrictos con los nombres: un técnico que nombra una OLT nueva <code>olt_norte_nueva</code> rompe sin querer su clasificación, sus umbrales y su lugar en el mapa.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Descubre e identifica un equipo, como un NMS</h3></div><p>Vas a hacer los dos primeros pasos del descubrimiento: ver qué equipos conoce ya tu computadora en tu propia red, sin preguntarle a nadie, y después descubrir e identificar un servidor público que <b>permite</b> ser explorado: <code>scanme.nmap.org</code>, que el proyecto Nmap mantiene para eso. Necesitas <b>Nmap</b>, un programa libre para descubrir equipos, que se instala desde <a href="https://nmap.org/download.html" target="_blank" rel="noopener">su página de descarga</a>. No apuntes Nmap a ninguna otra dirección: explorar equipos ajenos sin permiso no está permitido.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac">macOS</button><button type="button" role="tab" data-so="linux">Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>arp -a</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>nmap -sn scanme.nmap.org</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>nmap -sV -p 22,80 scanme.nmap.org</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac"><div class="cmd-l"><code>arp -a</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>nmap -sn scanme.nmap.org</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>nmap -sV -p 22,80 scanme.nmap.org</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="linux"><div class="cmd-l"><code>ip neigh</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>nmap -sn scanme.nmap.org</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>nmap -sV -p 22,80 scanme.nmap.org</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Mira la lista del primer comando. Cada línea es un equipo de tu red con el que tu computadora habló hace poco: su dirección IP y su dirección física (MAC). Busca la de tu router, que suele terminar en <code>.1</code>.</span></li><li><span>El segundo comando es el barrido: solo pregunta si el equipo está. Anota si dice <code>Host is up</code> y cuánto tardó.</span></li><li><span>El tercero es la identificación: pregunta qué programa atiende en los puertos 22 y 80 y qué versión es. Anota lo que dice la columna <code>VERSION</code>.</span></li></ol><p><b>Qué observar:</b> la lista de tu computadora no es un barrido: solo trae los equipos que hablaron hace poco, igual que un mapa que nadie actualiza. Los primeros seis caracteres de cada dirección MAC identifican al fabricante de la placa de red, otra pista que usan los NMS. El barrido de Nmap solo dice «hay alguien»; la identificación dice «es un servidor con tal programa y tal versión», que es lo que hace el NMS con el sysObjectID. Nmap identifica sin credenciales, mirando cómo responde cada servicio; un NMS, en cambio, pregunta por SNMP con credenciales, y por eso obtiene datos mucho más precisos.</p></div></section>
+<section><h2>Los vecinos se presentan: LLDP y CDP</h2><div class="prose"><p>Saber qué equipos hay no alcanza. Para tener un mapa hacen falta los <b>enlaces</b>: qué puerto de qué equipo está conectado a qué puerto de cuál otro. Con 250 equipos, anotarlo a mano es imposible de mantener. La solución es que los propios equipos se presenten a sus vecinos.</p></div><div class="analogia"><b>Imagínalo así</b><p>En un congreso, cada persona lleva una credencial colgada con su nombre y su empresa. Cuando dos se sientan juntas, cada una lee la credencial de la otra. Nadie lleva un registro central de quién se sentó con quién, pero si alguien recorre la sala y le pregunta a cada persona «¿quién está sentado a tu lado?», arma el plano completo de la sala.</p></div><div class="prose"><p>El protocolo que hace de credencial es <b>LLDP</b> (<i>Link Layer Discovery Protocol</i>, protocolo de descubrimiento de la capa de enlace), definido en la norma <b>IEEE 802.1AB</b>. Funciona así:</p><ul><li>Cada equipo manda por <b>cada uno de sus puertos</b>, cada 30 segundos, una pequeña trama que dice quién es: su identificador de chasis, el nombre del puerto por el que sale, su nombre de sistema, qué tipo de equipo es (router, switch, puente) y su dirección de gestión.</li><li>La trama va a una dirección especial que ningún switch reenvía. Por eso <b>solo la recibe el vecino directo</b>, el que está del otro lado del cable o de la fibra: LLDP habla de un salto, nunca de dos.</li><li>El vecino guarda lo que recibió en su <b>tabla de vecinos</b>, con un tiempo de vida (<i>TTL</i>, <i>time to live</i>) que por omisión es de 120 segundos, cuatro veces el intervalo de envío. Si deja de recibir la trama, al vencer ese plazo borra al vecino.</li><li>LLDP solo anuncia: nadie contesta ni confirma. Cada equipo habla y escucha por su cuenta.</li></ul><p>Antes de LLDP, cada fabricante tenía su propio protocolo de vecinos. El más conocido es <b>CDP</b> (<i>Cisco Discovery Protocol</i>, protocolo de descubrimiento de Cisco), que hace lo mismo con un envío cada 60 segundos y un tiempo de vida de 180. Muchas redes tienen los dos encendidos, y los NMS saben leer ambos.</p><p>El NMS es el que recorre la sala. Le pide a cada equipo por SNMP su tabla de vecinos, que está en una parte estándar del árbol llamada <b>LLDP-MIB</b> (la tabla de vecinos remotos, <code>lldpRemTable</code>). Con las tablas de todos los equipos, junta las dos puntas de cada enlace: si la <code>OLT-NORTE-3</code> dice «por mi puerto de subida veo a <code>AGR-NORTE-1</code>, puerto 12» y el <code>AGR-NORTE-1</code> dice «por mi puerto 12 veo a <code>OLT-NORTE-3</code>», el enlace está confirmado por los dos lados.</p></div><figure class="fig fig-flujo" id="02-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="LLDP como diagrama de secuencia entre la OLT-NORTE-3, el AGR-NORTE-1 y el NMS. Presentación: la OLT manda por su puerto de subida una trama LLDP con su nombre, su puerto y un tiempo de vida de 120 segundos; el agregador hace lo mismo por su puerto 12; nadie responde, y cada uno guarda al otro en su tabla de vecinos; se repite cada 30 segundos. Lectura: el NMS pide por SNMP la tabla de vecinos de la OLT y recibe la fila AGR-NORTE-1 puerto 12; pide la del agregador y recibe la fila OLT-NORTE-3 puerto de subida. Al final, el NMS dibuja el enlace confirmado por las dos puntas.">
+  <defs>
+    <marker id="n22-fl-enl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-enl)"/></marker>
+    <marker id="n22-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+  <style>.n22-c{font-size:12px}</style>
+  <rect x="40" y="14" width="180" height="54" rx="10" class="caja"/>
+  <text x="130" y="38" text-anchor="middle" class="t t-mono t-b">OLT-NORTE-3</text>
+  <text x="130" y="57" text-anchor="middle" class="t n22-c t-m">puerto de subida</text>
+  <rect x="330" y="14" width="180" height="54" rx="10" class="caja"/>
+  <text x="420" y="38" text-anchor="middle" class="t t-mono t-b">AGR-NORTE-1</text>
+  <text x="420" y="57" text-anchor="middle" class="t n22-c t-m">puerto 12</text>
+  <rect x="600" y="14" width="160" height="54" rx="10" class="c-apl"/>
+  <text x="680" y="38" text-anchor="middle" class="t t-b">NMS</text>
+  <text x="680" y="57" text-anchor="middle" class="t n22-c">centro de datos</text>
+  <line x1="130" y1="68" x2="130" y2="440" class="vida"/>
+  <line x1="420" y1="68" x2="420" y2="440" class="vida"/>
+  <line x1="680" y1="68" x2="680" y2="440" class="vida"/>
+
+  <text x="275" y="98" text-anchor="middle" class="t n22-c">① LLDP: soy OLT-NORTE-3, puerto</text>
+  <text x="275" y="114" text-anchor="middle" class="t n22-c">de subida, TTL 120 s</text>
+  <line x1="130" y1="122" x2="417" y2="122" class="ln s-enl" style="stroke-width:2.2" marker-end="url(#n22-fl-enl)"/>
+  <text x="275" y="148" text-anchor="middle" class="t n22-c">② LLDP: soy AGR-NORTE-1,</text>
+  <text x="275" y="164" text-anchor="middle" class="t n22-c">puerto 12, TTL 120 s</text>
+  <line x1="420" y1="172" x2="133" y2="172" class="ln s-enl" style="stroke-width:2.2" marker-end="url(#n22-fl-enl)"/>
+  <rect x="40" y="186" width="180" height="40" rx="8" class="c-enl"/>
+  <text x="130" y="204" text-anchor="middle" class="t n22-c">tabla de vecinos:</text>
+  <text x="130" y="219" text-anchor="middle" class="t n22-c t-b">AGR-NORTE-1 · 12</text>
+  <rect x="330" y="186" width="180" height="40" rx="8" class="c-enl"/>
+  <text x="420" y="204" text-anchor="middle" class="t n22-c">tabla de vecinos:</text>
+  <text x="420" y="219" text-anchor="middle" class="t n22-c t-b">OLT-NORTE-3 · subida</text>
+  <text x="275" y="248" text-anchor="middle" class="t n22-c t-m">… se repite cada 30 s; nadie confirma …</text>
+
+  <text x="560" y="282" text-anchor="middle" class="t n22-c">③ SNMP: tu tabla de vecinos</text>
+  <line x1="680" y1="288" x2="133" y2="288" class="ln s-apl ln-d" style="stroke-width:2" marker-end="url(#n22-fl-apl)"/>
+  <text x="300" y="310" text-anchor="middle" class="t n22-c">④ AGR-NORTE-1, puerto 12</text>
+  <line x1="130" y1="316" x2="677" y2="316" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n22-fl-apl)"/>
+  <text x="560" y="346" text-anchor="middle" class="t n22-c">⑤ SNMP: tu tabla de vecinos</text>
+  <line x1="680" y1="352" x2="423" y2="352" class="ln s-apl ln-d" style="stroke-width:2" marker-end="url(#n22-fl-apl)"/>
+  <text x="550" y="374" text-anchor="middle" class="t n22-c">⑥ OLT-NORTE-3, subida</text>
+  <line x1="420" y1="380" x2="677" y2="380" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n22-fl-apl)"/>
+  <rect x="590" y="396" width="180" height="42" rx="8" class="c-apl"/>
+  <text x="680" y="414" text-anchor="middle" class="t n22-c t-b">enlace confirmado</text>
+  <text x="680" y="430" text-anchor="middle" class="t n22-c">por las dos puntas</text>
+
+  <path d="M786 90v150" class="ln s-enl" style="stroke-width:3"/>
+  <text x="796" y="150" class="t t-xs t-b k-enl">PRESENTACIÓN</text>
+  <text x="796" y="168" class="t n22-c t-m">entre equipos,</text>
+  <text x="796" y="184" class="t n22-c t-m">todo el tiempo</text>
+  <path d="M786 270v120" class="ln s-apl" style="stroke-width:3"/>
+  <text x="796" y="318" class="t t-xs t-b k-apl">LECTURA</text>
+  <text x="796" y="336" class="t n22-c t-m">cuando el NMS</text>
+  <text x="796" y="352" class="t n22-c t-m">redescubre</text>
+  <text x="450" y="482" text-anchor="middle" class="t n22-c t-m">LLDP anuncia un solo salto: la trama no pasa al vecino del vecino.</text>
+</svg></div><figcaption><b>LLDP: dos vecinos se presentan y el NMS lo anota.</b> Tres participantes: la <code>OLT-NORTE-3</code>, el <code>AGR-NORTE-1</code> y el NMS; el tiempo corre hacia abajo. En la presentación (① y ②), cada equipo manda por el enlace su trama LLDP con su nombre, el de su puerto y su tiempo de vida de 120 segundos, sin esperar respuesta; cada uno guarda al otro en su tabla de vecinos. Cada 30 segundos se repite. En la lectura (③ a ⑥), el NMS pide por SNMP la tabla de vecinos de cada equipo y recibe una fila de cada lado. Al final, el NMS dibuja el enlace en el mapa, confirmado por las dos puntas. A la derecha, las fases: la presentación ocurre todo el tiempo entre los equipos; la lectura, cuando el NMS redescubre.</figcaption></figure><div class="prose"><p>LLDP tiene límites que conviene conocer. Solo ve equipos activos que lo tengan encendido: la planta pasiva de fibra, con sus splitters y sus cajas, no habla LLDP ni nada (el curso <a href="https://aaramirez.github.io/gpon/temario.html" target="_blank" rel="noopener">GPON: la red óptica pasiva</a> explica esa planta). Entre una OLT y sus ONT tampoco se usa LLDP: la OLT conoce a sus ONT por su propio protocolo de gestión, y el NMS las ve a través de ella. Y hay operadores que apagan LLDP en los puertos que dan hacia los clientes, para no contarle a nadie de afuera cómo es su red.</p><p>Cuando LLDP no está, el NMS tiene otras pistas: la tabla de direcciones físicas de cada switch (qué equipo se ve detrás de cada puerto), la tabla de direcciones de cada router y los vecinos de los protocolos de enrutamiento. Son pistas más indirectas, y el mapa que sale de ellas tiene más dudas.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Abre una trama LLDP real</h3></div><p>Vas a mirar por dentro las tramas que intercambian dos equipos vecinos, en una captura de ejemplo que publica el proyecto <b>Wireshark</b>, un analizador de tráfico libre y gratuito. No capturas nada de ninguna red: solo abres un archivo.</p><ol class="steps"><li><span>Instala Wireshark desde <a href="https://www.wireshark.org/download.html" target="_blank" rel="noopener">su página de descarga</a>.</span></li><li><span>Descarga la captura de ejemplo <a href="https://wiki.wireshark.org/uploads/__moin_import__/attachments/SampleCaptures/lldp.detailed.pcap" target="_blank" rel="noopener">lldp.detailed.pcap</a>, de la <a href="https://wiki.wireshark.org/SampleCaptures" target="_blank" rel="noopener">colección de capturas de ejemplo de Wireshark</a>, y ábrela con Wireshark.</span></li><li><span>Haz clic en la primera trama y, en el panel del medio, despliega <i>Link Layer Discovery Protocol</i>. Busca <i>Chassis Id</i>, <i>Port Id</i>, <i>Time To Live</i> y <i>System Name</i>.</span></li><li><span>Mira la columna <i>Time</i> de la lista: cada cuántos segundos llega una trama nueva.</span></li><li><span>Despliega la línea <i>Ethernet II</i> y anota la dirección de destino.</span></li></ol><p><b>Qué observar:</b> cada trama es una lista de campos, cada uno con su tipo, su largo y su valor, que en la norma se llaman <b>TLV</b> (<i>Type, Length, Value</i>: tipo, largo y valor). Los tres primeros (chasis, puerto y tiempo de vida) son obligatorios; el resto, como el nombre del sistema o la dirección de gestión, son opcionales y dependen del equipo. La dirección de destino es la especial que ningún switch reenvía. El tiempo de vida es varias veces mayor que el intervalo entre tramas, para que una trama perdida no borre al vecino.</p></div></section>
+<section><h2>Topología física y lógica</h2><div class="prose"><p>Con los equipos identificados y los enlaces confirmados, el NMS tiene una <b>topología</b> (<i>topology</i>): el dibujo de qué está conectado con qué. Pero hay más de un dibujo posible, y confundirlos es una fuente clásica de malentendidos entre áreas.</p><p>La <b>topología física</b> es la de los cables y las fibras: qué puerto se enchufa en cuál. Es la que arma LLDP. En la central Norte, la <code>OLT-NORTE-3</code> tiene dos fibras de subida hacia el <code>AGR-NORTE-1</code>, que funcionan juntas como un solo enlace más grueso; el <code>AGR-NORTE-1</code> tiene una fibra hacia <code>CORE-1</code> y otra hacia <code>CORE-2</code>, y también fibras hacia <code>BNG-NORTE-1</code> y <code>BNG-NORTE-2</code>.</p><p>La <b>topología lógica</b> es la de los caminos por los que viaja algo: el tráfico de los clientes, las rutas, las redes virtuales. El tráfico de Internet de un cliente de la <code>OLT-NORTE-3</code> sale por su enlace de subida, cruza el <code>AGR-NORTE-1</code> sin detenerse, entra al <code>BNG-NORTE-1</code>, que lo reconoce y le aplica su plan, y recién ahí sigue hacia el core. Físicamente, el BNG está «al costado» del router de agregación; lógicamente, está «en el medio» del camino del cliente. Y el tráfico de gestión que usa el NMS hace otro camino: viaja por la red de gestión, sin pasar por el BNG.</p></div><figure class="fig fig-esquema" id="02-diagrama-3"><div class="lienzo"><svg viewBox="0 0 920 440" style="min-width:760px" role="img" aria-label="La misma central Norte dibujada dos veces. A la izquierda, la topología física: la OLT-NORTE-3 unida por dos fibras al AGR-NORTE-1; el agregador unido por fibra a CORE-1, a CORE-2, a BNG-NORTE-1 y a BNG-NORTE-2. A la derecha, la topología lógica con dos caminos: en azul, el tráfico del cliente va de la OLT al agregador, entra al BNG-NORTE-1, vuelve al agregador y sigue a CORE-1 hacia Internet; en rosado, el tráfico de gestión va de la OLT al agregador, de ahí a CORE-2 y al NMS en el centro de datos, sin pasar por el BNG.">
+  <defs>
+    <marker id="n23-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+    <marker id="n23-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+  <style>.n23-c{font-size:12px}</style>
+  <text x="20" y="24" class="t t-xs t-b k-fis">FÍSICA · CABLES Y FIBRAS</text>
+  <text x="490" y="24" class="t t-xs t-b k-red">LÓGICA · CAMINOS DEL TRÁFICO</text>
+  <line x1="460" y1="10" x2="460" y2="430" class="ln ln-d"/>
+
+  
+  <g class="ln s-fis" style="stroke-width:3">
+    <line x1="215" y1="210" x2="120" y2="140"/><line x1="235" y1="210" x2="330" y2="140"/>
+    <line x1="165" y1="230" x2="140" y2="230"/><line x1="285" y1="230" x2="310" y2="230"/>
+    <line x1="210" y1="330" x2="210" y2="250"/><line x1="240" y1="330" x2="240" y2="250"/>
+  </g>
+  <rect x="60" y="100" width="120" height="40" rx="8" class="caja"/><text x="120" y="125" text-anchor="middle" class="t t-mono n23-c t-b">CORE-1</text>
+  <rect x="270" y="100" width="120" height="40" rx="8" class="caja"/><text x="330" y="125" text-anchor="middle" class="t t-mono n23-c t-b">CORE-2</text>
+  <rect x="165" y="210" width="120" height="40" rx="8" class="caja"/><text x="225" y="235" text-anchor="middle" class="t t-mono n23-c t-b">AGR-NORTE-1</text>
+  <rect x="20" y="210" width="120" height="40" rx="8" class="caja"/><text x="80" y="235" text-anchor="middle" class="t t-mono n23-c t-b">BNG-NORTE-1</text>
+  <rect x="310" y="210" width="120" height="40" rx="8" class="caja"/><text x="370" y="235" text-anchor="middle" class="t t-mono n23-c t-b">BNG-NORTE-2</text>
+  <rect x="165" y="330" width="120" height="40" rx="8" class="caja"/><text x="225" y="355" text-anchor="middle" class="t t-mono n23-c t-b">OLT-NORTE-3</text>
+  <text x="250" y="294" class="t n23-c t-m">2 fibras, un</text>
+  <text x="250" y="310" class="t n23-c t-m">solo enlace lógico</text>
+  <text x="225" y="400" text-anchor="middle" class="t n23-c t-m">la arma LLDP: qué puerto se enchufa en cuál</text>
+
+  
+  <g class="ln" style="stroke-width:1.2;opacity:.5">
+    <line x1="685" y1="210" x2="590" y2="140"/><line x1="705" y1="210" x2="800" y2="140"/>
+    <line x1="635" y1="230" x2="610" y2="230"/><line x1="755" y1="230" x2="780" y2="230"/>
+    <line x1="695" y1="330" x2="695" y2="250"/>
+  </g>
+  <rect x="740" y="44" width="120" height="34" rx="8" class="d-sis" style="fill-opacity:.4"/><text x="800" y="66" text-anchor="middle" class="t n23-c t-b">NMS</text>
+  <text x="590" y="62" text-anchor="middle" class="t n23-c t-m">hacia Internet</text>
+  <rect x="530" y="100" width="120" height="40" rx="8" class="caja"/><text x="590" y="125" text-anchor="middle" class="t t-mono n23-c t-b">CORE-1</text>
+  <rect x="740" y="100" width="120" height="40" rx="8" class="caja"/><text x="800" y="125" text-anchor="middle" class="t t-mono n23-c t-b">CORE-2</text>
+  <rect x="635" y="210" width="120" height="40" rx="8" class="caja"/><text x="695" y="235" text-anchor="middle" class="t t-mono n23-c t-b">AGR-NORTE-1</text>
+  <rect x="490" y="210" width="120" height="40" rx="8" class="caja"/><text x="550" y="235" text-anchor="middle" class="t t-mono n23-c t-b">BNG-NORTE-1</text>
+  <rect x="780" y="210" width="120" height="40" rx="8" class="caja apagado"/><text x="840" y="235" text-anchor="middle" class="t t-mono n23-c t-b apagado">BNG-NORTE-2</text>
+  <rect x="635" y="330" width="120" height="40" rx="8" class="caja"/><text x="695" y="355" text-anchor="middle" class="t t-mono n23-c t-b">OLT-NORTE-3</text>
+
+  
+  <g class="ln s-red" style="stroke-width:3">
+    <line x1="682" y1="330" x2="682" y2="256" marker-end="url(#n23-fl-red)"/>
+    <line x1="638" y1="222" x2="616" y2="222" marker-end="url(#n23-fl-red)"/>
+    <line x1="610" y1="240" x2="630" y2="240" marker-end="url(#n23-fl-red)"/>
+    <line x1="660" y1="208" x2="602" y2="146" marker-end="url(#n23-fl-red)"/>
+    <line x1="590" y1="100" x2="590" y2="72" marker-end="url(#n23-fl-red)"/>
+  </g>
+  
+  <g class="ln s-apl" style="stroke-width:3">
+    <line x1="710" y1="330" x2="710" y2="256" marker-end="url(#n23-fl-apl)"/>
+    <line x1="728" y1="208" x2="784" y2="146" marker-end="url(#n23-fl-apl)"/>
+    <line x1="800" y1="100" x2="800" y2="84" marker-end="url(#n23-fl-apl)"/>
+  </g>
+  <text x="490" y="292" class="t n23-c k-red t-b">cliente: entra al BNG</text>
+  <text x="490" y="308" class="t n23-c k-red">que aplica su plan</text>
+  <text x="722" y="294" class="t n23-c k-apl t-b">gestión: no pasa</text>
+  <text x="722" y="310" class="t n23-c k-apl">por el BNG</text>
+  <text x="695" y="400" text-anchor="middle" class="t n23-c t-m">los mismos equipos, dos caminos distintos</text>
+</svg></div><figcaption><b>La misma central, dibujada dos veces.</b> A la izquierda, la topología física de la central Norte: la <code>OLT-NORTE-3</code> unida por dos fibras al <code>AGR-NORTE-1</code>, este unido a <code>CORE-1</code>, a <code>CORE-2</code> y a los dos BNG; las dos fibras de la OLT forman un solo enlace lógico. A la derecha, la topología lógica de dos tráficos: en azul, el camino del cliente, que va de la OLT al agregador, entra al <code>BNG-NORTE-1</code> y recién después sigue al core; en rosado, el camino de la gestión, que va de la OLT al agregador y de ahí al centro de datos, donde está el NMS, sin pasar por el BNG. Los mismos equipos, dos caminos distintos.</figcaption></figure><div class="prose"><p>Hay al menos tres vistas que un NOC usa a diario, y cada pregunta pide la suya:</p><ul><li><b>Física</b> (capa 2): «¿qué fibra está cortada?». La usan campo e ingeniería de planta.</li><li><b>De enrutamiento</b> (capa 3): «¿por dónde llega el tráfico a tal destino?». La usa ingeniería de red.</li><li><b>De servicio</b>: «¿qué clientes y qué servicios pasan por este equipo?». La usan el NOC y atención. Ese modelo de servicio es del OSS, que sabe qué cliente está en qué puerto; el NMS lo consulta, como se ve en el capítulo 7.</li></ul><p>Una cuarta vista, la <b>geográfica</b>, ubica todo sobre un mapa de la ciudad. Es la que necesita una cuadrilla para encontrar el corte de la retroexcavadora, y la que llevan los sistemas de planta del OSS (<a href="https://aaramirez.github.io/telco/37-la-planta-en-el-mapa.html" target="_blank" rel="noopener">capítulo 37 de «Cómo funciona un telco»</a>). El NMS suele mostrar sus equipos sobre un mapa, pero el trazado de cada fibra por cada calle no lo conoce.</p></div></section>
+<section><h2>Dependencias padre e hijo: la base de la correlación</h2><div class="prose"><p>La topología dice qué está conectado. La <b>dependencia</b> (<i>dependency</i>) dice algo más fuerte: <b>qué deja de verse cuando otra cosa cae</b>. Y depende del lugar desde donde se mira, que es el NMS.</p><p>El NMS de Fibra Ejemplo vive en el centro de datos. Para preguntarle algo a la <code>OLT-NORTE-3</code>, su pregunta sale del centro de datos, cruza <code>CORE-1</code> (o <code>CORE-2</code>), llega al <code>AGR-NORTE-1</code> y de ahí a la OLT. Si el <code>AGR-NORTE-1</code> se apaga, la OLT puede seguir encendida y sana, pero <b>el NMS ya no la ve</b>. Entonces se dice que el <code>AGR-NORTE-1</code> es el <b>padre</b> (<i>parent</i>) de la OLT, y la OLT, su <b>hija</b> (<i>child</i>).</p><p>En el camino cuentan también los <b>enlaces</b>: entre el <code>AGR-NORTE-1</code> y la OLT hay una fibra, y si esa fibra se corta, el efecto para el NMS es el mismo que si se apagara el padre. Con las dependencias, el NMS distingue dos estados que a simple vista son iguales:</p><ul><li><b>Caído</b> (<i>down</i>): el equipo no responde, pero todo lo que hay entre el NMS y él (sus padres y los enlaces que los unen) funciona. El problema está en el propio equipo.</li><li><b>Inalcanzable</b> (<i>unreachable</i>): el equipo no responde y algo de más arriba ya está caído: un padre, o el enlace hacia él, que el equipo del otro lado informa como caído. No se sabe nada del equipo; lo más probable es que esté bien y que la causa sea eso de arriba.</li></ul><p>Esa diferencia es la que salva el miércoles. A las 00:14:03, <code>CORE-1</code> y <code>CORE-2</code> avisan en el mismo segundo que su enlace hacia el <code>AGR-SUR-1</code> se cayó por pérdida de señal. Con esos dos enlaces caídos, el <code>AGR-SUR-1</code> y todo lo que cuelga de él (las seis OLT, los dos BNG y el resto de los equipos de la central) quedan <b>inalcanzables, no caídos</b>: nada indica que les haya pasado algo a ellos. Y como el mapa sabe que los dos enlaces viajan por el mismo cable, lo que se llama un <b>grupo de riesgo compartido</b> (<i>Shared Risk Link Group</i>, SRLG), el NMS los junta en una sola causa: el cable. Abre <b>una</b> alarma raíz y anota las demás como consecuencias, sin despertar a nadie por cada una. Sin el mapa de dependencias, Daniela habría visto dos enlaces y una docena de equipos caídos, más miles de avisos de los clientes, todos con la misma gravedad.</p></div><figure class="fig fig-esquema" id="02-diagrama-4"><div class="lienzo"><svg viewBox="0 0 940 450" style="min-width:760px" role="img" aria-label="El árbol de dependencias visto desde el NMS. Arriba, el NMS en el centro de datos; debajo, CORE-1 y CORE-2, con un enlace hacia cada central. A la izquierda, la central Norte sana: AGR-NORTE-1 con dos padres, y colgando de él seis OLT y dos BNG, todos en verde. A la derecha, la central Sur el miércoles a las 00:14:03: sus dos enlaces, uno a CORE-1 y otro a CORE-2, viajan por el mismo cable, y una sola cruz sobre el cable los corta a los dos. AGR-SUR-1, sus seis OLT y sus dos BNG quedan en gris, inalcanzables: una alarma raíz, el cable, y el resto como consecuencias. Debajo de cada OLT, sus puertos PON y sus ONT, que el NMS ve a través de su OLT.">
+<defs><marker id="n24-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker></defs>
+<style>.n24-c{font-size:12px}.n24-r{fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.2}.n24-g{fill:var(--paper);stroke:var(--line);stroke-dasharray:4 3}</style>
+<rect x="400" y="12" width="140" height="40" rx="9" class="d-sis" style="fill-opacity:.4"/><text x="470" y="31" text-anchor="middle" class="t t-b">NMS</text><text x="470" y="46" text-anchor="middle" class="t n24-c t-m">centro de datos</text>
+<line x1="440" y1="52" x2="370" y2="90" class="ln" style="stroke-width:1.8"/><line x1="500" y1="52" x2="570" y2="90" class="ln" style="stroke-width:1.8"/>
+<rect x="310" y="90" width="120" height="36" rx="8" class="c-enl"/><text x="370" y="113" text-anchor="middle" class="t t-mono n24-c t-b">CORE-1</text>
+<rect x="510" y="90" width="120" height="36" rx="8" class="c-enl"/><text x="570" y="113" text-anchor="middle" class="t t-mono n24-c t-b">CORE-2</text>
+<line x1="350" y1="126" x2="240" y2="190" class="ln s-fis" style="stroke-width:2.6"/><line x1="550" y1="126" x2="270" y2="190" class="ln s-fis" style="stroke-width:2.6"/>
+<text x="215" y="160" text-anchor="end" class="t n24-c t-m">dos padres</text>
+<rect x="160" y="190" width="150" height="38" rx="8" class="c-enl"/><text x="235" y="214" text-anchor="middle" class="t t-mono n24-c t-b">AGR-NORTE-1</text>
+<path d="M390 126 L660 150 L700 190" class="ln s-fis" style="stroke-width:2.6;fill:none"/><path d="M590 126 L668 150 L708 190" class="ln s-fis" style="stroke-width:2.6;fill:none"/>
+<rect x="640" y="140" width="44" height="18" rx="9" style="fill:none;stroke:var(--warm);stroke-width:1.6;stroke-dasharray:3 2"/>
+<path d="M684 160 l14 14 m0 -14 l-14 14" class="ln s-warm" style="stroke-width:3.2"/>
+<text x="706" y="150" class="t n24-c k-warm t-b">un cable, dos enlaces:</text><text x="706" y="166" class="t n24-c k-warm t-b">cortado a las 00:14:03</text>
+<rect x="630" y="190" width="150" height="38" rx="8" class="n24-g"/><text x="705" y="214" text-anchor="middle" class="t t-mono n24-c t-b t-m">AGR-SUR-1</text>
+<text x="790" y="214" class="t n24-c t-m t-b">inalcanzable</text>
+<line x1="235" y1="228" x2="39" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="14" y="280" width="50" height="32" rx="6" class="c-enl"/><text x="39" y="301" text-anchor="middle" class="t n24-c t-b">OLT 1</text>
+<line x1="39" y1="312" x2="39" y2="330" class="ln apagado"/><text x="39" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="235" y1="228" x2="94" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="69" y="280" width="50" height="32" rx="6" class="c-enl"/><text x="94" y="301" text-anchor="middle" class="t n24-c t-b">OLT 2</text>
+<line x1="94" y1="312" x2="94" y2="330" class="ln apagado"/><text x="94" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="235" y1="228" x2="149" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="124" y="280" width="50" height="32" rx="6" class="c-enl"/><text x="149" y="301" text-anchor="middle" class="t n24-c t-b">OLT 3</text>
+<line x1="149" y1="312" x2="149" y2="330" class="ln apagado"/><text x="149" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="235" y1="228" x2="204" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="179" y="280" width="50" height="32" rx="6" class="c-enl"/><text x="204" y="301" text-anchor="middle" class="t n24-c t-b">OLT 4</text>
+<line x1="204" y1="312" x2="204" y2="330" class="ln apagado"/><text x="204" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="235" y1="228" x2="259" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="234" y="280" width="50" height="32" rx="6" class="c-enl"/><text x="259" y="301" text-anchor="middle" class="t n24-c t-b">OLT 5</text>
+<line x1="259" y1="312" x2="259" y2="330" class="ln apagado"/><text x="259" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="235" y1="228" x2="314" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="289" y="280" width="50" height="32" rx="6" class="c-enl"/><text x="314" y="301" text-anchor="middle" class="t n24-c t-b">OLT 6</text>
+<line x1="314" y1="312" x2="314" y2="330" class="ln apagado"/><text x="314" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="235" y1="228" x2="369" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="344" y="280" width="50" height="32" rx="6" class="c-enl"/><text x="369" y="301" text-anchor="middle" class="t n24-c t-b">BNG 1</text>
+<line x1="235" y1="228" x2="424" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="399" y="280" width="50" height="32" rx="6" class="c-enl"/><text x="424" y="301" text-anchor="middle" class="t n24-c t-b">BNG 2</text>
+<line x1="705" y1="228" x2="509" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="484" y="280" width="50" height="32" rx="6" class="n24-g"/><text x="509" y="301" text-anchor="middle" class="t n24-c t-b t-m">OLT 1</text>
+<line x1="509" y1="312" x2="509" y2="330" class="ln apagado"/><text x="509" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="705" y1="228" x2="564" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="539" y="280" width="50" height="32" rx="6" class="n24-g"/><text x="564" y="301" text-anchor="middle" class="t n24-c t-b t-m">OLT 2</text>
+<line x1="564" y1="312" x2="564" y2="330" class="ln apagado"/><text x="564" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="705" y1="228" x2="619" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="594" y="280" width="50" height="32" rx="6" class="n24-g"/><text x="619" y="301" text-anchor="middle" class="t n24-c t-b t-m">OLT 3</text>
+<line x1="619" y1="312" x2="619" y2="330" class="ln apagado"/><text x="619" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="705" y1="228" x2="674" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="649" y="280" width="50" height="32" rx="6" class="n24-g"/><text x="674" y="301" text-anchor="middle" class="t n24-c t-b t-m">OLT 4</text>
+<line x1="674" y1="312" x2="674" y2="330" class="ln apagado"/><text x="674" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="705" y1="228" x2="729" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="704" y="280" width="50" height="32" rx="6" class="n24-g"/><text x="729" y="301" text-anchor="middle" class="t n24-c t-b t-m">OLT 5</text>
+<line x1="729" y1="312" x2="729" y2="330" class="ln apagado"/><text x="729" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="705" y1="228" x2="784" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="759" y="280" width="50" height="32" rx="6" class="n24-g"/><text x="784" y="301" text-anchor="middle" class="t n24-c t-b t-m">OLT 6</text>
+<line x1="784" y1="312" x2="784" y2="330" class="ln apagado"/><text x="784" y="344" text-anchor="middle" class="t n24-c t-m apagado">PON</text>
+<line x1="705" y1="228" x2="839" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="814" y="280" width="50" height="32" rx="6" class="n24-g"/><text x="839" y="301" text-anchor="middle" class="t n24-c t-b t-m">BNG 1</text>
+<line x1="705" y1="228" x2="894" y2="280" class="ln" style="stroke-width:1.2"/>
+<rect x="869" y="280" width="50" height="32" rx="6" class="n24-g"/><text x="894" y="301" text-anchor="middle" class="t n24-c t-b t-m">BNG 2</text>
+<text x="230" y="372" text-anchor="middle" class="t n24-c t-m">puertos PON y ONT: el NMS los ve a través de su OLT</text>
+<rect x="14" y="392" width="430" height="44" rx="9" class="c-enl" style="fill-opacity:.5"/><text x="229" y="419" text-anchor="middle" class="t n24-c t-b">Central Norte: todo responde · 0 alarmas</text>
+<rect x="484" y="392" width="440" height="44" rx="9" class="n24-r"/><text x="704" y="412" text-anchor="middle" class="t n24-c t-b">Central Sur: 1 alarma raíz, el cable</text><text x="704" y="428" text-anchor="middle" class="t n24-c">AGR-SUR-1 y sus hijos, inalcanzables: consecuencias</text>
+<text x="704" y="372" text-anchor="middle" class="t n24-c t-m">en gris: inalcanzables, no se sabe nada de ellos</text>
+</svg></div><figcaption><b>El árbol de dependencias, visto desde el NMS.</b> Arriba, el NMS en el centro de datos; debajo, <code>CORE-1</code> y <code>CORE-2</code>, y de cada uno, un enlace hacia cada central. A la izquierda, la central Norte sana: el <code>AGR-NORTE-1</code> y, colgando de él, sus seis OLT y sus dos BNG, todos en verde. A la derecha, la central Sur el miércoles a las 00:14: sus dos enlaces, uno a cada core, viajan por el mismo cable, y una sola cruz roja sobre el cable los corta a los dos: esa es la causa. El <code>AGR-SUR-1</code>, sus seis OLT y sus dos BNG quedan en gris (inalcanzables), con una nota: una alarma raíz, la del cable, y el resto como consecuencias. Debajo de cada OLT, en tono más claro, sus puertos PON y sus ONT: el NMS no las ve una por una, sino a través de su OLT.</figcaption></figure><div class="prose"><p>Tres detalles hacen que el árbol funcione en la vida real.</p><p><b>La redundancia, y su trampa.</b> El <code>AGR-NORTE-1</code> tiene dos padres, <code>CORE-1</code> y <code>CORE-2</code>. Si cae uno, el NMS sigue viendo la central por el otro. Un equipo con dos padres solo queda inalcanzable si caen <b>los dos caminos</b>. Los NMS modelan eso con dependencias múltiples: «inalcanzable si todos los caminos hacia sus padres están caídos». La trampa es la del miércoles: dos enlaces que en el mapa parecen independientes pueden ir por el mismo cable, y una sola retroexcavadora los corta a la vez. Por eso el inventario del OSS registra qué enlaces comparten cable o canalización, y el NMS usa ese dato para no tratarlos como dos problemas.</p><p><b>El orden de las preguntas.</b> Cuando muchos equipos dejan de responder a la vez, el NMS pregunta primero por los de arriba. Si el padre no responde, ni siquiera espera a los hijos: los marca como inalcanzables. Eso ahorra minutos en la noche del miércoles.</p><p><b>Las dependencias que el mapa no ve.</b> Una OLT también depende de la energía de su central, y una caída de la energía apaga a todos los equipos a la vez. El árbol de la red no lo muestra: hay que agregar a mano que el sistema de energía de la central es padre de todo lo que hay en ella. Algo parecido pasa el viernes, cuando 340 ONT de la <code>OLT-LAGO-2</code> avisan a la vez: para saber si fue un apagón del barrio o un corte de fibra, el NMS necesita saber de qué puerto PON y de qué caja cuelga cada ONT, otra dependencia que LLDP no ve (capítulo 7).</p><p>Desconecta enlaces y mira qué pasa con el árbol.</p></div><div class="lab" id="02-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Vecinos</h3></div><p class="hint">Haz clic en un enlace para cortarlo o reconectarlo, o en un equipo para apagarlo. Mira cómo cambia lo que el NMS puede alcanzar desde el centro de datos, quién queda caído y quién inalcanzable, y cuántas alarmas vería el NOC con dependencias y sin ellas. Prueba cortar uno solo de los dos enlaces de la central Norte hacia el core, después los dos, y después el cable de la central Sur.</p><style>
+[id="02-lab-2"] svg{min-width:520px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="02-lab-2"] svg .n2b-ln{stroke:var(--c-enl);stroke-width:3.5;fill:none}
+[id="02-lab-2"] svg .n2b-ln.cut{stroke:var(--warm);stroke-dasharray:6 5;stroke-width:2.5}
+[id="02-lab-2"] svg .n2b-hit{stroke:transparent;stroke-width:18;fill:none;cursor:pointer}
+[id="02-lab-2"] svg .n2b-cable{fill:none;stroke:var(--warm);stroke-width:1.4;stroke-dasharray:3 3}
+[id="02-lab-2"] svg g.n2b-enl:focus,[id="02-lab-2"] svg g.n2b-nodo:focus{outline:none}
+[id="02-lab-2"] svg g.n2b-enl:focus .n2b-ln{stroke-width:6}
+[id="02-lab-2"] svg g.n2b-nodo{cursor:pointer}
+[id="02-lab-2"] svg g.n2b-nodo:focus rect{stroke-width:3.4}
+[id="02-lab-2"] svg .n2b-b{stroke-width:1.6}
+[id="02-lab-2"] svg .n2b-b.ok{fill:var(--c-enl-s);stroke:var(--c-enl)}
+[id="02-lab-2"] svg .n2b-b.caido{fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.6}
+[id="02-lab-2"] svg .n2b-b.inal{fill:var(--paper);stroke:var(--line);stroke-dasharray:4 3}
+[id="02-lab-2"] svg .n2b-b.nms{fill:var(--d-sis-s);stroke:var(--d-sis)}
+[id="02-lab-2"] svg .n2b-t{fill:var(--ink);font:600 12px var(--f-mono)}
+[id="02-lab-2"] svg .n2b-t.inal{fill:var(--muted)}
+[id="02-lab-2"] svg .n2b-g{fill:var(--muted);font:700 11px var(--f-display);letter-spacing:.06em}
+[id="02-lab-2"] svg .n2b-x{fill:var(--warm);font:700 13px var(--f-display)}
+</style>
+<div class="opciones">
+  <label>Escenario
+    <select id="n2b-esc">
+      <option value="">Todo conectado</option>
+      <option value="sur">Miércoles 00:14:03: la retroexcavadora corta el cable de la central Sur</option>
+      <option value="c1">Cae el enlace del AGR-NORTE-1 hacia CORE-1</option>
+      <option value="c12">Caen los dos enlaces del AGR-NORTE-1 al core</option>
+      <option value="agr">Se apaga el AGR-NORTE-1</option>
+      <option value="olt">Se corta la subida de la OLT-NORTE-3</option>
+    </select></label>
+</div>
+<p class="hint">También puedes hacer clic (o Tab y Enter) sobre un enlace para cortarlo, o sobre un equipo para apagarlo. Se muestran tres de las seis OLT de cada central. Los dos enlaces de la central Sur van por el mismo cable (línea punteada): cortar uno corta el otro.</p>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n2b-svg" viewBox="0 0 660 360" role="group" aria-label="Topología desde el NMS: dos routers del core, y cada agregador con un enlace a cada core; debajo, sus OLT y BNG"></svg></div>
+<div class="legend"><span><i style="background:var(--c-enl)"></i>responde</span><span><i style="background:var(--warm)"></i>caído o cortado: la causa</span><span><i style="background:var(--line)"></i>inalcanzable: consecuencia</span></div>
+<div class="readout texto" id="n2b-out" aria-live="polite"></div></div></section>
+<section><h2>Mantener vivo el mapa; el inventario oficial es del OSS</h2><div class="prose"><p>Un mapa descubierto una vez envejece rápido. Cada semana se instalan equipos, se cambian tarjetas, se mueven enlaces y se retiran equipos viejos. Un NMS mantiene su mapa vivo de tres maneras:</p><ul><li><b>Redescubrimiento periódico.</b> Repite el barrido y la lectura de vecinos cada cierto tiempo, por ejemplo cada noche, y compara con lo que tenía.</li><li><b>Avisos de cambio.</b> Muchos equipos mandan un aviso cuando se reinician o cuando cambia un vecino; el NMS lo usa para redescubrir solo esa parte en el momento.</li><li><b>Altas desde el OSS.</b> Cuando el OSS da de alta un equipo nuevo, le avisa al NMS para que empiece a vigilarlo desde el primer día, sin esperar al barrido de la noche.</li></ul><p>Aquí aparece una frontera importante. El NMS tiene un <b>inventario descubierto</b>: lo que la red dice que hay, hoy. El OSS tiene el <b>inventario oficial</b>: lo que el operador compró, instaló y asignó, incluidos la planta pasiva, la ubicación de cada equipo y qué cliente usa cada puerto. Son dos listas distintas, con dos dueños distintos, y <b>el inventario oficial es del OSS</b> (el curso <a href="https://aaramirez.github.io/oss/temario.html" target="_blank" rel="noopener">OSS: los sistemas que operan la red</a> lo explica a fondo). El NMS no lo reemplaza: lo alimenta y lo controla.</p><p>Al comparar las dos listas, cada diferencia cuenta una historia:</p><div class="tbl"><table><thead><tr><th>Lo que pasa</th><th>Lo que puede significar</th></tr></thead><tbody><tr><td>Está en la red y no en el OSS</td><td>Un equipo instalado sin registrar, o uno de prueba que alguien olvidó</td></tr><tr><td>Está en el OSS y no responde en la red</td><td>Un equipo apagado, retirado sin dar de baja o con credenciales equivocadas</td></tr><tr><td>Está en los dos, con datos distintos</td><td>Una tarjeta cambiada (otro número de serie), una versión de software nueva o un nombre mal escrito</td></tr></tbody></table></div><p>Esa comparación periódica se llama <b>reconciliación</b> (<i>reconciliation</i>). No la decide el NMS: el NMS detecta la diferencia y abre una tarea para que el área dueña del inventario la resuelva.</p></div><div class="ml"><b>En la práctica</b><p>Cuando una alarma dice «equipo inalcanzable», la primera pregunta útil no es «¿qué le pasó a este equipo?», sino «¿qué le pasó a su padre?». Mira el mapa, sube por el árbol hasta el primer equipo que sí responde, y el problema suele estar justo debajo. Y cuando algo del mapa no coincide con lo que ves en la central (un enlace que no figura, un equipo con un nombre raro), no lo corrijas en el NMS: avisa a quien lleva el inventario, porque el próximo redescubrimiento borraría tu arreglo.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región migró una central completa a equipos nuevos durante un fin de semana. Los equipos nuevos llevaban los nombres de fábrica, porque el plan era renombrarlos «el lunes». Durante tres días el NMS los descubrió, pero no les pudo asignar rol ni central: quedaron vigilados con una plantilla genérica y fuera del árbol de dependencias. El martes cayó el router de agregación nuevo, y el NOC recibió decenas de alarmas sueltas de OLT sin ninguna relación entre sí. Tardaron casi una hora en ver que tenían una sola causa. Desde entonces, en ese operador ningún equipo entra a producción sin su nombre definitivo, y el NMS rechaza a los que no cumplen la convención.</p></div><div class="prose"><p>Lo que te llevas de este capítulo: <b>sin topología no hay correlación: el mapa de dependencias es lo primero que se construye.</b> El barrido encuentra, SNMP identifica, LLDP conecta y las dependencias dicen qué deja de verse cuando algo cae. Todo lo que viene después, alarmas, correlación y tableros, se apoya en ese mapa.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Cuáles son los tres pasos del descubrimiento?</summary><p>El barrido de direcciones (¿hay alguien?), la pregunta por SNMP (¿quién eres?) y las credenciales que permiten que el equipo conteste.</p></details><details><summary>¿Por qué un NMS puede dejar afuera del mapa a un BNG que funciona perfectamente?</summary><p>Porque muchos BNG no contestan el ping por seguridad; si el NMS solo pregunta por SNMP a los que contestaron el ping, nunca le pregunta al BNG.</p></details><details><summary>¿Para qué sirve el sysObjectID?</summary><p>Identifica al fabricante (por su número privado de empresa) y al modelo. Con él el NMS elige la plantilla de lo que hay que vigilar en ese equipo.</p></details><details><summary>¿Por qué una trama LLDP solo la recibe el vecino directo?</summary><p>Porque va a una dirección especial que los switches no reenvían. LLDP siempre habla de un salto.</p></details><details><summary>¿Qué diferencia hay entre un equipo caído y uno inalcanzable?</summary><p>Caído: no responde y todo el camino hasta él (padres y enlaces) funciona, así que el problema es suyo. Inalcanzable: no responde y algo de más arriba ya está caído, así que no se sabe nada de él y la causa probable es eso de arriba.</p></details><details><summary>¿Por qué el miércoles el NMS abre una sola alarma raíz aunque se caen dos enlaces?</summary><p>Porque los dos enlaces de la central Sur viajan por el mismo cable (un grupo de riesgo compartido) y el NMS lo sabe: los junta en una sola causa, el cable, y el <code>AGR-SUR-1</code> y sus hijos quedan inalcanzables.</p></details><details><summary>¿Quién es el dueño del inventario oficial y qué hace el NMS con él?</summary><p>El OSS. El NMS aporta el inventario descubierto, compara las dos listas y avisa las diferencias para que el área dueña las resuelva.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué significa la notación <code>/16</code> o <code>/24</code> de una red y cómo se calcula cuántas direcciones abarca?<small>Pista: busca «notación CIDR máscara de subred».</small></li><li>¿Qué es ARP y qué guarda la tabla de direcciones físicas (FDB) de un switch?<small>Pista: busca «ARP table» y «MAC address table forwarding database».</small></li><li>¿Qué son OSPF e IS-IS, y por qué sus vecinos sirven para armar la topología de capa 3?<small>Pista: busca «OSPF neighbor adjacency».</small></li><li>¿Qué es una agregación de enlaces (LACP) y cómo hace que dos fibras funcionen como un solo enlace?<small>Pista: busca «IEEE 802.3ad LACP».</small></li><li>¿Qué es una CMDB en ITIL y en qué se parece y en qué se diferencia del inventario de un OSS?<small>Pista: busca «configuration management database ITIL».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://en.wikipedia.org/wiki/Link_Layer_Discovery_Protocol" target="_blank" rel="noopener">Link Layer Discovery Protocol (Wikipedia, inglés) <small>lectura</small></a><a class="vid" href="https://www.iana.org/assignments/enterprise-numbers/" target="_blank" rel="noopener">Números privados de empresa de la IANA (inglés) <small>referencia</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc6933" target="_blank" rel="noopener">RFC 6933: ENTITY-MIB versión 4 (inglés) <small>norma</small></a><a class="vid" href="https://docs.librenms.org/Extensions/Auto-Discovery/" target="_blank" rel="noopener">Descubrimiento automático en LibreNMS (inglés) <small>herramienta</small></a><a class="vid" href="https://www.zabbix.com/documentation/current/en/manual/discovery/network_discovery" target="_blank" rel="noopener">Descubrimiento de red en Zabbix (inglés) <small>herramienta</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  // equipos reales del bloque (lo que el lector no ve hasta barrer)
+  const EQ={1:['AGR-NORTE-1','agregación',1,'ok'],2:['BNG-NORTE-1','BNG',0,'ok'],3:['BNG-NORTE-2','BNG',0,'ok'],5:['SWG-NORTE-1','switch de gestión',1,'ok'],
+    11:['OLT-NORTE-1','OLT',1,'ok'],12:['OLT-NORTE-2','OLT',1,'ok'],13:['OLT-NORTE-3','OLT',1,'ok'],14:['OLT-NORTE-4','OLT',1,'ok'],15:['OLT-NORTE-5','OLT',1,'ok'],16:['OLT-NORTE-6','OLT',1,'ok'],
+    21:['ENE-NORTE-1','energía',1,'pub'],40:['cámara de seguridad','?',1,null],141:['SWG-NORTE-2','switch de gestión',1,'ok']};
+  let res={}, anim=null;
+  const ROLES=['agregación','BNG','OLT','switch de gestión','energía'];
+  function credList(){return {ok:['ok'],pub:['pub'],ambas:['pub','ok']}[$('#n2a-cred').value];}
+  function probar(i){
+    const e=EQ[i], sinping=$('#n2a-sinping').checked, cl=credList();
+    const r={ping:false,id:null,espera:1,intentos:0};
+    if(e&&e[2]){r.ping=true;r.espera=0.01;}
+    if(r.ping||sinping){
+      for(const c of cl){
+        r.intentos++;
+        if(e&&e[3]===c){r.id=e;break;}
+        r.espera+=3;
+      }
+    }
+    return r;
+  }
+  function grilla(hasta){
+    const N=+$('#n2a-rango').value===24?256:128;
+    let h='<text x="0" y="14" class="n2a-tm">10.10.2.0</text><text x="320" y="14" text-anchor="end" class="n2a-tm">.255</text>';
+    for(let i=0;i<256;i++){
+      const x=(i%16)*20+4, y=Math.floor(i/16)*20+24, r=res[i];
+      let c='n2a-v';
+      if(i>=N)c='n2a-fuera'; else if(i===hasta)c='n2a-act'; else if(r){c=r.id?'n2a-i':r.ping?'n2a-s':'n2a-p';}
+      h+='<rect x="'+x+'" y="'+y+'" width="17" height="17" rx="3" class="'+c+'"><title>10.10.2.'+i+'</title></rect>';
+    }
+    h+='<text x="0" y="352" class="n2a-tm">cada cuadro es una dirección · fila = 16 direcciones</text>';
+    $('#n2a-svg').innerHTML=h;
+  }
+  function mapa(){
+    const ids=Object.keys(res).filter(i=>res[i].id).map(i=>[+i,res[i].id]);
+    const sin=Object.keys(res).filter(i=>res[i].ping&&!res[i].id).map(Number);
+    let h='',y=20;
+    if(!Object.keys(res).length){$('#n2a-mapa').innerHTML='<text x="180" y="170" text-anchor="middle" class="n2a-tm">el mapa está vacío:</text><text x="180" y="188" text-anchor="middle" class="n2a-tm">aprieta «Descubrir»</text>';return;}
+    ROLES.forEach(rol=>{
+      const de=ids.filter(d=>d[1][1]===rol);
+      if(!de.length)return;
+      h+='<text x="8" y="'+y+'" class="n2a-rol">'+rol.toUpperCase()+'</text>';y+=8;
+      de.forEach((d,k)=>{const x=8+(k%3)*116,yy=y+Math.floor(k/3)*30;h+='<rect x="'+x+'" y="'+yy+'" width="110" height="24" rx="5" class="n2a-caja"/><text x="'+(x+55)+'" y="'+(yy+16)+'" text-anchor="middle" class="n2a-nom" style="font-size:'+(d[1][0].length>12?10.5:12)+'px">'+d[1][0]+'</text>';});
+      y+=Math.ceil(de.length/3)*30+16;
+    });
+    if(sin.length){h+='<text x="8" y="'+y+'" class="n2a-rol">SIN IDENTIFICAR</text>';y+=8;
+      sin.forEach((i,k)=>{const x=8+(k%3)*116,yy=y+Math.floor(k/3)*30;h+='<rect x="'+x+'" y="'+yy+'" width="110" height="24" rx="5" class="n2a-cajas"/><text x="'+(x+55)+'" y="'+(yy+16)+'" text-anchor="middle" class="n2a-nom">10.10.2.'+i+'</text>';});}
+    $('#n2a-mapa').setAttribute('viewBox','0 0 360 '+Math.max(360,y+40));
+    $('#n2a-mapa').innerHTML=h;
+  }
+  function resumen(){
+    const N=+$('#n2a-rango').value===24?256:128, sinping=$('#n2a-sinping').checked;
+    let resp=0,ide=0,t=0,silen=0;
+    for(let i=0;i<N;i++){const r=res[i];if(!r)continue;if(r.ping)resp++;if(r.id)ide++;t+=r.espera;if(!r.ping&&!r.id)silen++;}
+    const seg=t/32; // 32 pruebas en paralelo
+    const perdidos=Object.keys(EQ).map(Number).filter(i=>EQ[i][3]&&!(res[i]&&res[i].id));
+    const nomb=perdidos.map(i=>EQ[i][0]+(i>=N?' (fuera del rango)':!EQ[i][2]&&!sinping?' (no contesta el ping)':' (credencial)')).join(', ');
+    const cred=$('#n2a-cred').value;
+    let nota='';
+    if(cred==='pub'&&res[21]&&res[21].id)nota=' Ojo: el sistema de energía se identificó con la comunidad de fábrica. Para el NMS es cómodo; para la seguridad, una puerta abierta que hay que cerrar.';
+    if(cred==='ambas')nota+=' Probar primero la de fábrica cuesta una espera de 3 s por cada equipo que la rechaza: el orden de la lista importa.';
+    $('#n2a-out').innerHTML='<span class="big">'+N+' direcciones · '+resp+' responden al ping · '+ide+' identificados</span>'+
+      '<span>Tiempo estimado del barrido, con 32 pruebas a la vez: unos '+Math.max(1,Math.round(seg))+' s.'+(sinping?' Probar SNMP en las '+silen+' direcciones mudas es lo que más tiempo suma.':'')+'</span>'+
+      (perdidos.length?'<span class="warn">El barrido no encontró: '+nomb+'.</span>':'<span class="ok">El mapa tiene todos los equipos del bloque.</span>')+
+      (nota?'<span>'+nota+'</span>':'');
+  }
+  function limpiar(){if(anim){clearInterval(anim);anim=null;}res={};grilla(-1);mapa();$('#n2a-out').innerHTML='<span>Elige las opciones y aprieta «Descubrir».</span>';$('#n2a-ir').disabled=false;}
+  $('#n2a-ir').addEventListener('click',()=>{
+    limpiar();$('#n2a-ir').disabled=true;
+    const N=+$('#n2a-rango').value===24?256:128;
+    const rapido=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let i=0;
+    const paso=()=>{for(let k=0;k<8&&i<N;k++,i++)res[i]=probar(i);grilla(i<N?i:-1);if(i>=N){clearInterval(anim);anim=null;mapa();resumen();$('#n2a-ir').disabled=false;}};
+    if(rapido){while(i<N)res[i]=probar(i++);grilla(-1);mapa();resumen();$('#n2a-ir').disabled=false;}
+    else anim=setInterval(paso,25);
+  });
+  $('#n2a-limpia').addEventListener('click',limpiar);
+  ['#n2a-rango','#n2a-cred','#n2a-sinping'].forEach(s=>$(s).addEventListener('change',limpiar));
+  limpiar();
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const N={NMS:[330,26,'NMS'],C1:[210,96,'CORE-1'],C2:[450,96,'CORE-2'],AN:[170,180,'AGR-NORTE-1'],AS:[490,180,'AGR-SUR-1'],
+    O1:[50,270,'OLT 1'],O2:[125,270,'OLT 2'],O3:[200,270,'OLT 3'],B1:[275,270,'BNG 1'],
+    P1:[385,270,'OLT 1'],P2:[460,270,'OLT 2'],P3:[535,270,'OLT 3'],Q1:[610,270,'BNG 1']};
+  const NOMBRE={O1:'OLT-NORTE-1',O2:'OLT-NORTE-2',O3:'OLT-NORTE-3',B1:'BNG-NORTE-1',P1:'OLT-SUR-1',P2:'OLT-SUR-2',P3:'OLT-SUR-3',Q1:'BNG-SUR-1'};
+  const E=[['NMS','C1'],['NMS','C2'],['C1','AN'],['C2','AN'],['C1','AS'],['C2','AS'],['AN','O1'],['AN','O2'],['AN','O3'],['AN','B1'],['AS','P1'],['AS','P2'],['AS','P3'],['AS','Q1']];
+  const CABLE={4:'sur',5:'sur'};
+  const PADRES={C1:['NMS'],C2:['NMS'],AN:['C1','C2'],AS:['C1','C2'],O1:['AN'],O2:['AN'],O3:['AN'],B1:['AN'],P1:['AS'],P2:['AS'],P3:['AS'],Q1:['AS']};
+  const ESC={'':[[],[]],sur:[[4,5],[]],c1:[[2],[]],c12:[[2,3],[]],agr:[[],['AN']],olt:[[8],[]]};
+  let cort=new Set(), apag=new Set();
+  const nom=k=>NOMBRE[k]||N[k][2];
+  const enl=(a,b)=>E.findIndex(e=>(e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a));
+  function estado(){
+    const vis=new Set(['NMS']);let cambio=true;
+    while(cambio){cambio=false;E.forEach((e,i)=>{if(cort.has(i))return;const[a,b]=e;
+      if(vis.has(a)&&!vis.has(b)&&!apag.has(b)){vis.add(b);cambio=true;}if(vis.has(b)&&!vis.has(a)&&!apag.has(a)){vis.add(a);cambio=true;}});}
+    const st={};
+    Object.keys(N).forEach(k=>{if(k==='NMS'){st[k]='nms';return;}if(vis.has(k)){st[k]='ok';return;}
+      st[k]=PADRES[k].some(p=>vis.has(p)&&!cort.has(enl(p,k)))?'caido':'inal';});
+    return {st,vis};
+  }
+  function alternar(i){const g=CABLE[i];const grupo=g?Object.keys(CABLE).filter(j=>CABLE[j]===g).map(Number):[i];const c=cort.has(i);grupo.forEach(j=>c?cort.delete(j):cort.add(j));}
+  function dibujar(){
+    const {st,vis}=estado();
+    let h='<text x="10" y="350" class="n2b-g">CENTRAL NORTE</text><text x="650" y="350" text-anchor="end" class="n2b-g">CENTRAL SUR</text>';
+    h+='<path d="M'+(N.AS[0]-18)+' 150 Q'+N.AS[0]+' 138 '+(N.AS[0]+18)+' 150" class="n2b-cable"/><text x="'+(N.AS[0]+30)+'" y="146" class="n2b-g">UN CABLE</text>';
+    E.forEach((e,i)=>{const[a,b]=e,A=N[a],B=N[b],c=cort.has(i);
+      const d='M'+A[0]+' '+(A[1]+14)+' L'+B[0]+' '+(B[1]-14);
+      h+='<g class="n2b-enl" tabindex="0" role="button" data-i="'+i+'" aria-pressed="'+c+'" aria-label="Enlace '+nom(a)+' a '+nom(b)+(c?', cortado':', conectado')+'"><path d="'+d+'" class="n2b-hit"/><path d="'+d+'" class="n2b-ln'+(c?' cut':'')+'"/>'+
+        (c?'<text x="'+((A[0]+B[0])/2+6)+'" y="'+((A[1]+B[1])/2)+'" class="n2b-x">✕</text>':'')+'</g>';});
+    Object.keys(N).forEach(k=>{const[x,y,t]=N[k],w=/^[OPBQ]\d$/.test(k)?66:116,ap=apag.has(k);
+      h+='<g class="n2b-nodo" '+(k==='NMS'?'':'tabindex="0" role="button" aria-pressed="'+ap+'" ')+'data-k="'+k+'" aria-label="'+nom(k)+(ap?', apagado':'')+'"><rect x="'+(x-w/2)+'" y="'+(y-14)+'" width="'+w+'" height="28" rx="6" class="n2b-b '+st[k]+'"/><text x="'+x+'" y="'+(y+5)+'" text-anchor="middle" class="n2b-t'+(st[k]==='inal'?' inal':'')+'">'+t+(ap?' ⏻':'')+'</text></g>';});
+    $('#n2b-svg').innerHTML=h;
+    $('#n2b-svg').querySelectorAll('g.n2b-enl').forEach(g=>{const f=()=>{const i=+g.dataset.i;alternar(i);$('#n2b-esc').value='';dibujar();const n=$('#n2b-svg').querySelector('g[data-i="'+i+'"]');if(n)n.focus();};
+      g.addEventListener('click',f);g.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();f();}});});
+    $('#n2b-svg').querySelectorAll('g.n2b-nodo[tabindex]').forEach(g=>{const f=()=>{const k=g.dataset.k;apag.has(k)?apag.delete(k):apag.add(k);$('#n2b-esc').value='';dibujar();const n=$('#n2b-svg').querySelector('g[data-k="'+k+'"]');if(n)n.focus();};
+      g.addEventListener('click',f);g.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();f();}});});
+    const caid=Object.keys(st).filter(k=>st[k]==='caido'), inal=Object.keys(st).filter(k=>st[k]==='inal');
+    // enlaces cortados que informa algún extremo visible, agrupados por cable
+    const vistos=[...cort].filter(i=>vis.has(E[i][0])||vis.has(E[i][1]));
+    const raices=new Set(vistos.map(i=>CABLE[i]?'cable '+CABLE[i]:'enlace '+nom(E[i][0])+'–'+nom(E[i][1])));
+    caid.forEach(k=>raices.add(nom(k)+' (caído)'));
+    const tot=caid.length+inal.length, sinDep=tot+vistos.length;
+    const nomR=[...raices].map(x=>x==='cable sur'?'el cable de la central Sur (2 enlaces)':x);
+    let txt;
+    if(!tot&&!vistos.length)txt='<span class="ok">El NMS alcanza a todos los equipos.</span><span>Corta un enlace, apaga un equipo o elige un escenario.</span>';
+    else if(!tot)txt='<span class="ok">El NMS sigue alcanzando a todos los equipos.</span><span>Se cortó '+nomR.join(', ')+', pero había otro camino: la redundancia hizo su trabajo. El NMS igual avisa el enlace caído (lo informa el equipo del otro extremo), porque ya no hay respaldo.</span>';
+    else txt='<span class="warn">'+tot+' equipo'+(tot>1?'s':'')+' sin respuesta · '+caid.length+' caído'+(caid.length!==1?'s':'')+' · '+inal.length+' inalcanzable'+(inal.length!==1?'s':'')+'</span>'+
+      '<span>Sin dependencias, el NOC vería '+sinDep+' alarmas del mismo tamaño ('+tot+' equipos y '+vistos.length+' enlaces). Con dependencias ve '+raices.size+' alarma'+(raices.size>1?'s':'')+' raíz: '+nomR.join(', ')+'.'+(inal.length?' Debajo quedan '+inal.length+' consecuencias: '+inal.map(nom).join(', ')+'.':'')+'</span>'+
+      (cort.has(4)&&cort.has(5)?'<span>Los dos enlaces de la central Sur eran redundantes en el mapa, pero iban por el mismo cable: un grupo de riesgo compartido. Por eso el NMS los cuenta como una sola causa, y el AGR-SUR-1 queda inalcanzable, no caído.</span>':'')+
+      (caid.length?'<span>«Caído» quiere decir que el camino hasta el equipo funciona y el equipo no responde: el problema es suyo.</span>':'');
+    $('#n2b-out').innerHTML=txt;
+  }
+  $('#n2b-esc').addEventListener('change',()=>{const e=ESC[$('#n2b-esc').value];cort=new Set(e[0]);apag=new Set(e[1]);dibujar();});
+  dibujar();
+})();
+</script>
+</body>
+</html>

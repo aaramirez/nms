@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Syslog y eventos · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="syslog-y-eventos">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 04 DE 13</span><h1>Syslog y eventos: el diario de cada equipo</h1><p class="lede">SNMP cuenta números; syslog cuenta lo que pasó, con palabras y con hora. Este capítulo muestra cómo es una línea de syslog, cómo se juntan millones de ellas en un solo lugar, cómo se busca la que importa y cómo se convierte un patrón de mensajes en un aviso útil.</p></header>
+<section><div class="prose"><p>Miércoles, 00:16. Dos minutos después del corte del cable de fibra troncal de la central Sur, Rodrigo, el ingeniero de guardia, se conecta desde su casa. El NMS ya le dijo <b>qué</b> dejó de verse: toda la central Sur, inalcanzable desde las 00:14:03. Pero Rodrigo necesita saber <b>por qué</b>: ¿se apagó la central, alguien cambió algo, o se cortó una fibra? Para eso abre otra pantalla: la de los registros.</p><p>Ahí, entre millones de líneas de la noche, hay una que lo dice todo. A las 00:14:03, el router <code>CORE-1</code> escribió en su diario que su puerto hacia la central Sur se cayó <b>por pérdida de señal óptica</b>, y en el mismo segundo <code>CORE-2</code> escribió lo mismo de su propio enlace. No por un reinicio, no por un cambio: la luz dejó de llegar por los dos enlaces a la vez, que viajan por el mismo cable. Eso es un cable cortado, y con ese dato Rodrigo puede despertar a la cuadrilla correcta.</p><p>Ese diario se llama <b>syslog</b> (de <i>system log</i>, registro del sistema). El curso general lo presentó en su <a href="https://aaramirez.github.io/telco/27-gestion-de-red.html" target="_blank" rel="noopener">capítulo 27</a> junto a SNMP. Aquí vemos cómo es cada línea, cómo se recogen todas en un solo lugar, cómo se busca en ellas, cómo se convierten en avisos y por qué, sin un reloj bien puesto, no sirven de nada.</p></div></section>
+<section><h2>El formato de syslog: severidad, origen y mensaje</h2><div class="analogia"><b>Imagínalo así</b><p>Piensa en el libro de novedades de la portería de un edificio. Cada guardia anota con su letra lo que pasa: «22:10, entró el técnico del ascensor», «23:45, se cortó la luz del pasillo 3», «02:00, ronda sin novedades». Cada anotación tiene hora, quién la escribe y qué pasó; las importantes van subrayadas en rojo. Nadie le pregunta nada al guardia: él anota por su cuenta. Y si a la mañana siguiente hay que reconstruir la noche, el libro es lo primero que se abre.</p></div><div class="prose"><p>Cada equipo de la red lleva ese libro y manda cada anotación, apenas la escribe, a un servidor central. Cada anotación es una <b>línea de syslog</b>, un mensaje de texto corto con un formato fijo. La versión actual del formato está en la <b><a href="https://www.rfc-editor.org/rfc/rfc5424" target="_blank" rel="noopener">RFC 5424</a></b> del <b>IETF</b> (<i>Internet Engineering Task Force</i>, grupo de trabajo de ingeniería de Internet), de 2009; la anterior, que todavía usan muchos equipos, se describe en la <a href="https://www.rfc-editor.org/rfc/rfc3164" target="_blank" rel="noopener">RFC 3164</a>. Así se ve la línea de la noche del miércoles:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">&lt;187&gt;1 2026-11-25T00:14:03.412-04:00 CORE-1 ifmgr - LINKDOWN - Interfaz et-0/0/7 (hacia AGR-SUR-1) DOWN: perdida de senal optica</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>De izquierda a derecha:</p><ul><li><b><code>&lt;187&gt;</code>, la prioridad</b> (<i>PRI</i>). Junta dos datos en un número: la <b>facilidad</b> (<i>facility</i>), que dice qué parte del sistema escribe, y la <b>severidad</b> (<i>severity</i>), que dice qué tan grave es. Se calcula así: <b>prioridad = facilidad × 8 + severidad</b>. Los equipos de red suelen usar las facilidades <code>local0</code> a <code>local7</code> (números 16 a 23); aquí es <code>local7</code> (23), y 23 × 8 + 3 = 187: severidad 3, error.</li><li><b><code>1</code>, la versión</b> del formato (la de la <a href="https://www.rfc-editor.org/rfc/rfc5424" target="_blank" rel="noopener">RFC 5424</a>).</li><li><b>La hora</b>, con fecha, milisegundos y huso horario. Es el dato que más importa y el que más falla (más abajo).</li><li><b><code>CORE-1</code>, el origen</b> (<i>hostname</i>): qué equipo lo escribió.</li><li><b><code>ifmgr</code>, la aplicación</b>: qué proceso dentro del equipo. Después vienen el número de proceso (<code>-</code> si no se informa) y un <b>identificador de mensaje</b> (<i>MSGID</i>), aquí <code>LINKDOWN</code>.</li><li><b><code>-</code>, los datos estructurados</b>: pares de nombre y valor opcionales, que casi ningún equipo de red usa todavía.</li><li><b>El mensaje</b>: texto libre, en el idioma y con el estilo que eligió el fabricante.</li></ul><p>La <b>severidad</b> tiene ocho niveles, del 0 al 7, y es la primera herramienta para no ahogarse:</p><div class="tbl"><table><thead><tr><th>Nivel</th><th>Nombre</th><th>Qué significa</th><th>Ejemplo en una OLT</th></tr></thead><tbody><tr><td>0</td><td><code>emerg</code></td><td>el equipo está inutilizable</td><td>—</td></tr><tr><td>1</td><td><code>alert</code></td><td>hay que actuar ya</td><td>falla de todas las fuentes de energía</td></tr><tr><td>2</td><td><code>crit</code></td><td>condición crítica</td><td>una tarjeta de servicio se apagó</td></tr><tr><td>3</td><td><code>err</code></td><td>error</td><td>un puerto de subida cayó</td></tr><tr><td>4</td><td><code>warning</code></td><td>advertencia</td><td>temperatura alta en una tarjeta</td></tr><tr><td>5</td><td><code>notice</code></td><td>normal, pero digno de atención</td><td>alguien cambió la configuración</td></tr><tr><td>6</td><td><code>info</code></td><td>informativo</td><td>una ONT se registró</td></tr><tr><td>7</td><td><code>debug</code></td><td>detalle para depurar</td><td>cada paso interno de un proceso</td></tr></tbody></table></div><p>Dos cosas conviene saber. La primera: la severidad la elige el fabricante, no el operador, y no siempre con buen criterio; hay equipos que marcan como <code>err</code> cosas que no lo son. La segunda: el <b>mensaje es texto libre</b>. Dos marcas dicen lo mismo con palabras distintas, y la misma marca cambia la redacción entre versiones de software. Eso hace que todo lo que viene después (buscar, filtrar, convertir en alarmas) dependa de entender el texto.</p></div><figure class="fig fig-esquema" id="04-diagrama-1"><div class="lienzo"><svg viewBox="0 0 940 430" style="min-width:760px" role="img" aria-label="Una línea de syslog campo por campo. Arriba, la línea completa del miércoles a las 00:14:03 de CORE-1. Debajo, una caja por campo: la prioridad 187, que se desarma en facilidad local7 (23) y severidad 3 (err) porque 23 por 8 más 3 es 187; la versión 1; la hora con milisegundos y huso horario; el origen CORE-1; la aplicación ifmgr y el identificador de mensaje LINKDOWN; los datos estructurados vacíos; y el mensaje en texto libre. Al pie, la escala de severidades del 0 (emerg) al 7 (debug): las de arriba, del 0 al 3, en rojo, lo que el NOC mira; la 4 y la 5 en naranja; la 6 y la 7 en gris, lo que casi nunca se mira.">
+  <style>.n41-c{font-size:12px}.n41-l{font:600 12.5px var(--f-mono)}</style>
+  <rect x="10" y="12" width="920" height="40" rx="8" class="caja" style="fill:var(--paper)"/>
+  <text x="20" y="37" class="t n41-l"><tspan class="k-warm">&lt;187&gt;</tspan><tspan class="t-m">1</tspan> <tspan class="k-red">2026-11-25T00:14:03.412-04:00</tspan> <tspan class="k-enl">CORE-1</tspan> <tspan class="k-tra">ifmgr - LINKDOWN</tspan> <tspan class="t-m">-</tspan> <tspan class="k-apl">Interfaz et-0/0/7 (hacia AGR-SUR-1) DOWN…</tspan></text>
+
+  <rect x="10" y="72" width="200" height="130" rx="10" class="c-fis" style="stroke:var(--warm);fill:var(--warm-soft)"/>
+  <text x="22" y="94" class="t t-xs t-b k-warm">PRIORIDAD</text>
+  <text x="22" y="120" class="t n41-l">&lt;187&gt;</text>
+  <text x="22" y="144" class="t n41-c">facilidad local7 = 23</text>
+  <text x="22" y="162" class="t n41-c">severidad 3 = err</text>
+  <text x="22" y="186" class="t n41-c t-b">23 × 8 + 3 = 187</text>
+
+  <rect x="222" y="72" width="80" height="130" rx="10" class="caja"/>
+  <text x="234" y="94" class="t t-xs t-b t-m">VERSIÓN</text>
+  <text x="234" y="120" class="t n41-l">1</text>
+  <text x="234" y="144" class="t n41-c t-m">RFC 5424</text>
+
+  <rect x="314" y="72" width="210" height="130" rx="10" class="c-red"/>
+  <text x="326" y="94" class="t t-xs t-b k-red">HORA</text>
+  <text x="326" y="120" class="t n41-l">00:14:03.412</text>
+  <text x="326" y="144" class="t n41-c">con fecha, milisegundos</text>
+  <text x="326" y="162" class="t n41-c">y huso horario (−04:00)</text>
+  <text x="326" y="186" class="t n41-c t-b">la pone el equipo: NTP</text>
+
+  <rect x="536" y="72" width="120" height="130" rx="10" class="c-enl"/>
+  <text x="548" y="94" class="t t-xs t-b k-enl">ORIGEN</text>
+  <text x="548" y="120" class="t n41-l">CORE-1</text>
+  <text x="548" y="144" class="t n41-c">qué equipo</text>
+  <text x="548" y="162" class="t n41-c">lo escribió</text>
+
+  <rect x="668" y="72" width="262" height="130" rx="10" class="c-tra"/>
+  <text x="680" y="94" class="t t-xs t-b k-tra">APLICACIÓN Y MENSAJE</text>
+  <text x="680" y="120" class="t n41-l">ifmgr · LINKDOWN</text>
+  <text x="680" y="144" class="t n41-c">qué proceso y qué tipo de</text>
+  <text x="680" y="162" class="t n41-c">mensaje; después, datos</text>
+  <text x="680" y="180" class="t n41-c">estructurados (aquí, «-»)</text>
+
+  <rect x="10" y="214" width="920" height="58" rx="10" class="c-apl"/>
+  <text x="22" y="236" class="t t-xs t-b k-apl">MENSAJE · TEXTO LIBRE</text>
+  <text x="22" y="258" class="t n41-c">«Interfaz et-0/0/7 (hacia AGR-SUR-1) DOWN: perdida de senal optica» · cada marca lo redacta a su manera, y puede cambiar entre versiones</text>
+
+  <text x="10" y="306" class="t t-xs t-b t-m">LAS OCHO SEVERIDADES</text>
+  <g class="t n41-c" text-anchor="middle">
+    <rect x="10" y="316" width="108" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/><text x="64" y="340" class="t-b">0 emerg</text><text x="64" y="360">inutilizable</text>
+    <rect x="124" y="316" width="108" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/><text x="178" y="340" class="t-b">1 alert</text><text x="178" y="360">actuar ya</text>
+    <rect x="238" y="316" width="108" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm)"/><text x="292" y="340" class="t-b">2 crit</text><text x="292" y="360">crítico</text>
+    <rect x="352" y="316" width="108" height="60" rx="8" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.6"/><text x="406" y="340" class="t-b">3 err</text><text x="406" y="360">error ← esta</text>
+    <rect x="466" y="316" width="108" height="60" rx="8" class="c-fis"/><text x="520" y="340" class="t-b">4 warning</text><text x="520" y="360">advertencia</text>
+    <rect x="580" y="316" width="108" height="60" rx="8" class="c-fis"/><text x="634" y="340" class="t-b">5 notice</text><text x="634" y="360">digno de nota</text>
+    <rect x="694" y="316" width="108" height="60" rx="8" class="caja"/><text x="748" y="340" class="t-b t-m">6 info</text><text x="748" y="360" class="t-m">informativo</text>
+    <rect x="808" y="316" width="122" height="60" rx="8" class="caja"/><text x="869" y="340" class="t-b t-m">7 debug</text><text x="869" y="360" class="t-m">depuración</text>
+  </g>
+  <text x="235" y="400" text-anchor="middle" class="t n41-c k-warm">lo que el NOC mira siempre</text>
+  <text x="811" y="400" text-anchor="middle" class="t n41-c t-m">casi nunca se mira, y es la mayoría</text>
+</svg></div><figcaption><b>Una línea de syslog, campo por campo.</b> Arriba, la línea completa del miércoles a las 00:14:03, con cada campo subrayado en un color. Debajo, una caja por campo: la prioridad <code>&lt;187&gt;</code>, desarmada en facilidad <code>local7</code> (23) y severidad 3 (<code>err</code>) con la cuenta 23 × 8 + 3; la versión; la hora con su huso horario; el origen <code>CORE-1</code>; la aplicación y el identificador de mensaje; los datos estructurados vacíos; y el mensaje en texto libre. Al pie, la escala de severidades del 0 al 7, con las de arriba en rojo y las de abajo en gris: lo que el NOC mira y lo que casi nunca se mira.</figcaption></figure><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Un colector de syslog en tu computadora</h3></div><p>Vas a armar un colector de syslog de juguete y un «equipo» que le manda líneas, los dos en tu propia computadora y en el mismo programa de <b>Python</b>. Así verás la línea tal como viaja, con su prioridad en número. Necesitas Python 3. Guarda este programa como <code>syslog_local.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import logging, logging.handlers, socket, threading, time</span>
+<span class="ln"></span>
+<span class="ln"># 1. El colector: escucha en el puerto UDP 5514 de tu propia computadora</span>
+<span class="ln">colector = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)</span>
+<span class="ln">colector.bind(("127.0.0.1", 5514))</span>
+<span class="ln"></span>
+<span class="ln">def escuchar():</span>
+<span class="ln">    while True:</span>
+<span class="ln">        datos, origen = colector.recvfrom(2048)</span>
+<span class="ln">        print("RECIBIDO:", datos.decode(errors="replace"))</span>
+<span class="ln"></span>
+<span class="ln">threading.Thread(target=escuchar, daemon=True).start()</span>
+<span class="ln"></span>
+<span class="ln"># 2. El equipo: manda lineas de syslog con la facilidad local7</span>
+<span class="ln">equipo = logging.getLogger("OLT-PRUEBA")</span>
+<span class="ln">equipo.setLevel(logging.DEBUG)</span>
+<span class="ln">envio = logging.handlers.SysLogHandler(address=("127.0.0.1", 5514),</span>
+<span class="ln">                                       facility=logging.handlers.SysLogHandler.LOG_LOCAL7)</span>
+<span class="ln">envio.setFormatter(logging.Formatter("%(name)s: %(message)s"))</span>
+<span class="ln">equipo.addHandler(envio)</span>
+<span class="ln"></span>
+<span class="ln">equipo.debug("detalle interno del proceso de registro")</span>
+<span class="ln">equipo.info("la ONT 0/1/1/5 se registro")</span>
+<span class="ln">equipo.warning("temperatura de la tarjeta 2: 68 C")</span>
+<span class="ln">equipo.error("puerto de subida 1 DOWN: perdida de senal")</span>
+<span class="ln">equipo.critical("fuente de energia 1 sin tension")</span>
+<span class="ln">time.sleep(1)</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 27 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Después ejecútalo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>python syslog_local.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 syslog_local.py</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Mira las cinco líneas recibidas. Cada una empieza con un número entre <code>&lt;</code> y <code>&gt;</code>.</span></li><li><span>Réstale 184 (que es 23 × 8, la facilidad <code>local7</code>) a cada número y anota la severidad que queda.</span></li><li><span>Cambia <code>LOG_LOCAL7</code> por <code>LOG_LOCAL0</code> (facilidad 16), vuelve a ejecutarlo y compara los números.</span></li></ol><p><b>Qué observar:</b> las prioridades van de <code>&lt;191&gt;</code> (debug, 7) a <code>&lt;186&gt;</code> (crítico, 2), siguiendo la cuenta facilidad × 8 + severidad. Python traduce sus niveles a los de syslog: su <code>critical</code> es la severidad 2. Fíjate también en lo que <b>falta</b>: estas líneas no traen hora ni nombre de equipo, como algunos equipos simples. Un colector real les pone la hora de llegada, que no es la hora en que pasó la cosa: por eso la <a href="https://www.rfc-editor.org/rfc/rfc5424" target="_blank" rel="noopener">RFC 5424</a> exige que el equipo ponga la suya. Y nadie confirmó nada: igual que SNMP, syslog viaja por UDP y, si una línea se pierde, nadie se entera.</p></div></section>
+<section><h2>Recolección centralizada (Graylog y la pila de Elastic como ejemplos)</h2><div class="prose"><p>Cada equipo guarda en su memoria las últimas líneas de su diario, unas pocas miles. Es útil para un técnico que entra al equipo, pero no sirve para operar una red: cuando un equipo se reinicia, su diario suele perderse justo con las líneas que explicaban por qué. Y nadie puede entrar a 250 equipos, uno por uno, a leer su diario a las 00:16. Por eso todos los equipos mandan cada línea, apenas la escriben, a un <b>colector de syslog</b> (<i>syslog collector</i>) central.</p><p>El transporte tiene tres variantes:</p><ul><li><b>UDP, puerto 514</b>: la tradicional y la más común. Simple y liviana, pero sin confirmación: en una tormenta, o con la red congestionada, se pierden líneas.</li><li><b>TCP</b>: con entrega confirmada y en orden. Si el colector no responde, el equipo puede guardar las líneas un rato y mandarlas después.</li><li><b>TLS sobre TCP, puerto 6514</b> (<a href="https://www.rfc-editor.org/rfc/rfc5425" target="_blank" rel="noopener">RFC 5425</a>): igual que TCP, pero cifrada. Los registros cuentan quién entró a qué equipo y qué cambió, así que viajar en texto plano no es buena idea fuera de una red de gestión aislada.</li></ul><p>En Fibra Ejemplo, los registros viajan por la red de gestión, <code>10.10.0.0/16</code>, hasta los colectores del centro de datos. Y eso tiene una consecuencia que la noche del miércoles se ve clarísima: cuando se corta la troncal de la central Sur, <b>sus equipos siguen escribiendo en su diario, pero sus líneas ya no llegan</b>. Lo que explica el corte no lo escribe ningún equipo de la central Sur: lo escriben <code>CORE-1</code> y <code>CORE-2</code>, del otro lado de la fibra.</p><p>Del colector en adelante, una plataforma de registros hace cuatro trabajos:</p><ol class="steps"><li><span><b>Recibir</b> las líneas de todos los equipos, por cualquiera de los transportes.</span></li><li><span><b>Analizar</b> (<i>parse</i>) cada línea: separar sus campos (hora, origen, severidad, aplicación, mensaje) y, si hay reglas para ese tipo de mensaje, sacar del texto los datos que importan, como el nombre de la interfaz o el número de ONT.</span></li><li><span><b>Enriquecer</b>: agregar datos que la línea no trae, como la central, el rol del equipo o el cliente afectado, consultando el inventario (capítulo 2).</span></li><li><span><b>Indexar y guardar</b>, para que se pueda buscar en segundos entre miles de millones de líneas.</span></li></ol><p>Hay varias familias de herramientas para eso, todas como ejemplos del mercado. <b>Graylog</b> es una plataforma de registros de código abierto, con versión comercial. La <b>pila de Elastic</b> (<i>Elastic Stack</i>, antes llamada ELK por Elasticsearch, Logstash y Kibana) junta un motor de búsqueda, un procesador de entrada y una interfaz de tableros. <b>Grafana Loki</b> guarda los registros más barato a cambio de búsquedas más limitadas. Y hay servicios comerciales que hacen todo eso como suscripción. Los colectores más simples, como <b>rsyslog</b> o <b>syslog-ng</b>, que vienen en casi todo Linux, reciben y guardan en archivos, y muchas veces se ponen delante de la plataforma para repartir la carga.</p></div><figure class="fig fig-flujo" id="04-diagrama-2"><div class="lienzo"><svg viewBox="0 0 1040 470" style="min-width:780px" role="img" aria-label="El viaje de una línea de syslog, como diagrama de secuencia con seis participantes: CORE-1, el colector, el procesador, el índice, el motor de reglas y, aparte, el SIEM de seguridad. 1: a las 00:14:03, CORE-1 manda la línea por UDP 514 y nadie le contesta. 2: el colector la recibe y anota la hora de llegada. 3: el procesador separa los campos y saca del texto la interfaz y el motivo, pérdida de señal. 4: la enriquece con el inventario: el enlace va hacia AGR-SUR-1, en la central Sur. 5: la guarda en el índice. 6: el motor de reglas la compara con sus patrones y abre un evento, enlace troncal caído. 7: una copia de las líneas de acceso y de cambios sale hacia el SIEM. A la derecha, las fases: el viaje y el análisis tardan milisegundos; la regla, lo que dure su ventana.">
+  <defs>
+    <marker id="n42-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n42-fl-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+    <marker id="n42-fl-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+  </defs>
+  <style>.n42-c{font-size:12px}</style>
+  <rect x="10" y="12" width="120" height="50" rx="9" class="caja"/><text x="70" y="34" text-anchor="middle" class="t t-mono t-b">CORE-1</text><text x="70" y="52" text-anchor="middle" class="t n42-c t-m">escribe</text>
+  <rect x="160" y="12" width="120" height="50" rx="9" class="c-apl"/><text x="220" y="34" text-anchor="middle" class="t t-b">Colector</text><text x="220" y="52" text-anchor="middle" class="t n42-c">recibe</text>
+  <rect x="310" y="12" width="120" height="50" rx="9" class="c-apl"/><text x="370" y="34" text-anchor="middle" class="t t-b">Procesador</text><text x="370" y="52" text-anchor="middle" class="t n42-c">analiza</text>
+  <rect x="460" y="12" width="120" height="50" rx="9" class="c-apl"/><text x="520" y="34" text-anchor="middle" class="t t-b">Índice</text><text x="520" y="52" text-anchor="middle" class="t n42-c">guarda</text>
+  <rect x="610" y="12" width="120" height="50" rx="9" class="c-apl"/><text x="670" y="34" text-anchor="middle" class="t t-b">Reglas</text><text x="670" y="52" text-anchor="middle" class="t n42-c">deciden</text>
+  <rect x="770" y="12" width="120" height="50" rx="9" class="d-sis" style="fill-opacity:.4"/><text x="830" y="34" text-anchor="middle" class="t t-b">SIEM</text><text x="830" y="52" text-anchor="middle" class="t n42-c">seguridad</text>
+  <g><line x1="70" y1="62" x2="70" y2="440" class="vida"/><line x1="220" y1="62" x2="220" y2="440" class="vida"/><line x1="370" y1="62" x2="370" y2="440" class="vida"/><line x1="520" y1="62" x2="520" y2="440" class="vida"/><line x1="670" y1="62" x2="670" y2="440" class="vida"/><line x1="830" y1="62" x2="830" y2="440" class="vida"/></g>
+
+  <text x="145" y="94" text-anchor="middle" class="t n42-c">① UDP 514, 00:14:03</text>
+  <line x1="70" y1="100" x2="217" y2="100" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n42-fl)"/>
+  <text x="145" y="118" text-anchor="middle" class="t n42-c t-m">nadie confirma</text>
+  <rect x="160" y="130" width="120" height="40" rx="8" class="caja"/><text x="220" y="148" text-anchor="middle" class="t n42-c">② anota la hora</text><text x="220" y="163" text-anchor="middle" class="t n42-c">de llegada</text>
+  <line x1="220" y1="186" x2="367" y2="186" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n42-fl)"/>
+  <rect x="300" y="198" width="140" height="56" rx="8" class="caja"/><text x="370" y="216" text-anchor="middle" class="t n42-c">③ separa campos:</text><text x="370" y="231" text-anchor="middle" class="t n42-c t-mono">et-0/0/7 · LOS</text><text x="370" y="246" text-anchor="middle" class="t n42-c">④ + inventario</text>
+  <text x="300" y="276" class="t n42-c k-enl t-b">→ hacia AGR-SUR-1, central Sur</text>
+  <text x="445" y="300" text-anchor="middle" class="t n42-c">⑤ guarda</text>
+  <line x1="370" y1="306" x2="517" y2="306" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n42-fl)"/>
+  <text x="595" y="330" text-anchor="middle" class="t n42-c">compara</text>
+  <line x1="520" y1="336" x2="667" y2="336" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n42-fl)"/>
+  <rect x="590" y="350" width="160" height="44" rx="8" class="caja" style="stroke:var(--warm);stroke-width:2"/><text x="670" y="368" text-anchor="middle" class="t n42-c">⑥ evento:</text><text x="670" y="384" text-anchor="middle" class="t n42-c t-b k-warm">enlace troncal caído</text>
+  <text x="600" y="420" class="t n42-c t-m">⑦ copia de accesos y cambios</text>
+  <line x1="370" y1="428" x2="827" y2="428" class="ln ln-d" style="stroke-width:1.8" marker-end="url(#n42-fl-g)"/>
+
+  <path d="M920 90v220" class="ln s-apl" style="stroke-width:3"/>
+  <text x="930" y="190" class="t t-xs t-b k-apl">VIAJE Y</text><text x="930" y="204" class="t t-xs t-b k-apl">ANÁLISIS</text><text x="930" y="222" class="t n42-c t-m">milisegundos</text>
+  <path d="M920 328v70" class="ln s-warm" style="stroke-width:3"/>
+  <text x="930" y="358" class="t t-xs t-b k-warm">REGLA</text><text x="930" y="376" class="t n42-c t-m">lo que dure</text><text x="930" y="392" class="t n42-c t-m">su ventana</text>
+</svg></div><figcaption><b>El viaje de una línea de syslog.</b> Cinco participantes, de izquierda a derecha: el router <code>CORE-1</code>, el colector, el procesador, el índice y el motor de reglas; arriba a la derecha, aparte, el SIEM del área de seguridad. El tiempo corre hacia abajo. ① A las 00:14:03, <code>CORE-1</code> manda la línea por UDP 514 y nadie le contesta. ② El colector la recibe y le anota la hora de llegada. ③ El procesador separa los campos y saca del texto la interfaz y el motivo («pérdida de señal»). ④ La enriquece con el inventario: el enlace va hacia <code>AGR-SUR-1</code>, en la central Sur. ⑤ La guarda en el índice. ⑥ El motor de reglas la compara con sus patrones y abre un evento «enlace troncal caído». ⑦ Una copia de las líneas de acceso y de cambios sale hacia el SIEM. A la derecha, las fases: el viaje y el análisis tardan milisegundos; la regla, lo que dure su ventana.</figcaption></figure></section>
+<section><h2>Buscar y filtrar en millones de líneas</h2><div class="prose"><p>Fibra Ejemplo tiene unos 250 equipos de red. En una noche tranquila, entre todos, escriben unas cinco millones de líneas al día: sesiones de clientes que empiezan y terminan, ONT que se registran, personas que entran a los equipos, procesos internos que informan que siguen vivos. En la noche del miércoles, entre las 00:14 y las 00:16, llegan más de 3.000. Encontrar la que explica todo es buscar una aguja en un pajar, y hay técnicas para eso.</p><p><b>Filtrar por severidad.</b> Lo primero es esconder lo informativo: mostrar solo de <code>warning</code> (4) para arriba deja afuera la gran mayoría de las líneas.</p><p><b>Filtrar por tiempo.</b> El NMS sabe a qué hora dejó de responder el <code>AGR-SUR-1</code>: las 00:14. La causa está en el minuto anterior o en el mismo minuto, no media hora antes. Una ventana de dos o tres minutos alrededor del primer síntoma reduce el pajar a unos cientos de líneas.</p><p><b>Filtrar por origen.</b> Si la central Sur quedó aislada, sus equipos no mandaron nada desde las 00:14. Hay que buscar en los <b>vecinos</b>: los equipos del otro lado de los enlaces que se cortaron, según el mapa del capítulo 2. Aquí, <code>CORE-1</code> y <code>CORE-2</code>.</p><p><b>Buscar por texto.</b> Las plataformas permiten buscar palabras y combinarlas: <code>DOWN AND (signal OR LOS)</code>. Como cada marca redacta distinto, conviene conocer las palabras de cada una o, mejor, que el procesador haya traducido los mensajes a campos comunes, como «tipo de evento: enlace caído».</p><p><b>Mirar el silencio.</b> A veces la pista no está en lo que llegó, sino en lo que dejó de llegar. Un gráfico de cuántas líneas por minuto manda cada central muestra a la central Sur cayendo a cero a las 00:14. Eso, por sí solo, ya dice «aislada».</p></div><div class="lab" id="04-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Filtra el diluvio</h3></div><p class="hint">Diez mil líneas de syslog de la noche del miércoles, entre las 23:30 y las 00:30. Combina filtros de severidad, de hora, de equipo y de texto hasta que la primera línea de la lista sea la que explica el corte. Mira también el gráfico de líneas por minuto de cada central: una de ellas se queda en silencio.</p><style>
+[id="04-lab-1"] svg{min-width:480px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="04-lab-1"] svg .n4a-tx{fill:var(--muted);font-size:12px}
+[id="04-lab-1"] svg .n4a-eje{stroke:var(--line);stroke-width:1}
+[id="04-lab-1"] svg .n4a-sur{fill:var(--warm)}
+[id="04-lab-1"] svg .n4a-otro{fill:var(--c-red);opacity:.55}
+[id="04-lab-1"] svg .n4a-sel{fill:var(--accent-soft)}
+[id="04-lab-1"] input[type=text]{font:500 .9rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+[id="04-lab-1"] .n4a-lista{margin:0;max-height:300px;overflow:auto;padding:10px 12px;border-radius:8px;background:var(--paper);border:1px solid var(--line);font:500 .74rem/1.55 var(--f-mono);white-space:pre;color:var(--ink)}
+[id="04-lab-1"] .n4a-lista b{color:var(--warm)}
+</style>
+<div class="opciones">
+  <label>Severidad
+    <select id="n4a-sev">
+      <option value="7">todas (0 a 7)</option>
+      <option value="5">de notice (5) para arriba</option>
+      <option value="4">de warning (4) para arriba</option>
+      <option value="3">de err (3) para arriba</option>
+    </select></label>
+  <label>Equipo contiene
+    <input type="text" id="n4a-eq" placeholder="por ejemplo CORE o SUR" spellcheck="false"></label>
+  <label>Texto contiene
+    <input type="text" id="n4a-tx" placeholder="por ejemplo DOWN" spellcheck="false"></label>
+</div>
+<div class="ctls">
+  <label class="ctl">Desde <output id="n4a-dv">23:30</output><input type="range" id="n4a-d" min="0" max="59" step="1" value="0" aria-label="Minuto de inicio de la ventana"></label>
+  <label class="ctl">Hasta <output id="n4a-hv">00:30</output><input type="range" id="n4a-h" min="1" max="60" step="1" value="60" aria-label="Minuto de fin de la ventana"></label>
+</div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n4a-svg" viewBox="0 0 600 170" role="img" aria-label="Líneas por minuto, de la central Sur y del resto de la red, con la ventana elegida resaltada"></svg></div>
+<div class="legend"><span><i style="background:var(--warm)"></i>líneas de la central Sur</span><span><i style="background:var(--c-red)"></i>resto de la red</span></div>
+<div class="readout texto" id="n4a-out" aria-live="polite"></div>
+<pre class="n4a-lista" id="n4a-lista" tabindex="0" aria-label="Las primeras líneas que pasan los filtros, en orden de hora"></pre></div></section>
+<section><h2>De mensaje a evento: reglas y patrones</h2><div class="prose"><p>Leer líneas sirve para investigar. Para <b>operar</b>, hace falta que la plataforma convierta algunas líneas en <b>eventos</b> (<i>events</i>): registros con estructura (qué pasó, en qué equipo, con qué gravedad) que el motor de alarmas puede tratar igual que un aviso SNMP. El capítulo 6 explica qué eventos se vuelven alarmas; aquí vemos cómo una línea de texto se vuelve evento.</p><p>La herramienta es la <b>regla</b> (<i>rule</i>). Una regla de syslog tiene cuatro partes:</p><ol class="steps"><li><span><b>El patrón</b> (<i>pattern</i>): qué mensajes le interesan. Puede ser una palabra («<code>LINKDOWN</code>»), una combinación («<code>DOWN</code> y <code>signal</code>») o una <b>expresión regular</b> (<i>regular expression</i>), un patrón de texto que además saca datos del mensaje, como el nombre de la interfaz o el número de ONT.</span></li><li><span><b>La agrupación</b> (<i>grouping</i>): de quién se cuentan los mensajes. Por equipo, por puerto PON, por dirección de origen.</span></li><li><span><b>La ventana</b> (<i>window</i>): en cuánto tiempo se cuentan. Por ejemplo, dos minutos.</span></li><li><span><b>El umbral</b> (<i>threshold</i>): cuántos mensajes hacen falta para abrir el evento.</span></li></ol><p>Las reglas más simples tienen umbral 1: «cada vez que aparezca <code>LINKDOWN</code> en un router de core, abrir un evento». Pero muchas líneas solo significan algo <b>en cantidad</b>. Una ONT que pierde la señal (en las OLT suele aparecer como <b>LOS</b>, <i>Loss of Signal</i>, pérdida de señal) casi siempre es un cliente que desenchufó su equipo: no merece despertar a nadie. Veinte ONT del mismo puerto PON que pierden la señal en el mismo minuto ya no son veinte clientes desenchufando: es una fibra cortada antes del splitter. Y cuarenta intentos fallidos de entrar a un equipo en tres minutos, desde la misma dirección, son alguien probando contraseñas.</p></div><figure class="fig fig-esquema" id="04-diagrama-3"><div class="lienzo"><svg viewBox="0 0 940 400" style="min-width:760px" role="img" aria-label="Una regla, de los mensajes al evento. Arriba, una línea de tiempo de 00:00 a 06:00 en la OLT-NORTE-1 con puntos: cada punto es una línea LOS de ONT. Casi todos están sueltos, separados por minutos y en puertos distintos. A las 03:10, en el puerto 0/3/2, aparece un montón de 22 puntos juntos. Debajo, la regla con sus cuatro partes: patrón LOS de ONT, agrupar por puerto PON, ventana de 2 minutos, umbral 8. La ventana deslizante sobre los puntos sueltos nunca llega a 8; sobre el montón de las 03:10 llega a 22 y abre un evento: posible corte de fibra en el puerto 0/3/2. A la derecha, la comparación: con umbral 1 se abrirían unos 50 eventos; con esta regla, 1.">
+<style>.n43-c{font-size:12px}</style>
+<text x="20" y="26" class="t t-xs t-b t-m">OLT-NORTE-1 · LÍNEAS «LOS DE ONT» DE UNA MADRUGADA</text>
+<line x1="40" y1="110" x2="900" y2="110" class="ln" style="stroke-width:1.6"/>
+<line x1="40" y1="106" x2="40" y2="116" class="ln"/><text x="40" y="132" text-anchor="middle" class="t n43-c t-m">00:00</text>
+<line x1="183" y1="106" x2="183" y2="116" class="ln"/><text x="183" y="132" text-anchor="middle" class="t n43-c t-m">01:00</text>
+<line x1="327" y1="106" x2="327" y2="116" class="ln"/><text x="327" y="132" text-anchor="middle" class="t n43-c t-m">02:00</text>
+<line x1="470" y1="106" x2="470" y2="116" class="ln"/><text x="470" y="132" text-anchor="middle" class="t n43-c t-m">03:00</text>
+<line x1="613" y1="106" x2="613" y2="116" class="ln"/><text x="613" y="132" text-anchor="middle" class="t n43-c t-m">04:00</text>
+<line x1="757" y1="106" x2="757" y2="116" class="ln"/><text x="757" y="132" text-anchor="middle" class="t n43-c t-m">05:00</text>
+<line x1="900" y1="106" x2="900" y2="116" class="ln"/><text x="900" y="132" text-anchor="middle" class="t n43-c t-m">06:00</text>
+<circle cx="320.2" cy="57.2" r="4" class="c-red"/>
+<circle cx="598.4" cy="53.5" r="4" class="c-red"/>
+<circle cx="355.8" cy="52.8" r="4" class="c-red"/>
+<circle cx="476.3" cy="51.8" r="4" class="c-red"/>
+<circle cx="413.6" cy="53.4" r="4" class="c-red"/>
+<circle cx="121.9" cy="70.4" r="4" class="c-red"/>
+<circle cx="748.0" cy="55.9" r="4" class="c-red"/>
+<circle cx="234.6" cy="80.1" r="4" class="c-red"/>
+<circle cx="850.8" cy="77.7" r="4" class="c-red"/>
+<circle cx="382.1" cy="96.9" r="4" class="c-red"/>
+<circle cx="84.4" cy="91.2" r="4" class="c-red"/>
+<circle cx="291.1" cy="56.9" r="4" class="c-red"/>
+<circle cx="145.0" cy="64.8" r="4" class="c-red"/>
+<circle cx="738.8" cy="58.7" r="4" class="c-red"/>
+<circle cx="539.4" cy="80.7" r="4" class="c-red"/>
+<circle cx="361.5" cy="76.3" r="4" class="c-red"/>
+<circle cx="98.2" cy="52.9" r="4" class="c-red"/>
+<circle cx="219.9" cy="82.7" r="4" class="c-red"/>
+<circle cx="408.4" cy="65.1" r="4" class="c-red"/>
+<circle cx="542.8" cy="71.8" r="4" class="c-red"/>
+<circle cx="299.7" cy="88.1" r="4" class="c-red"/>
+<circle cx="639.2" cy="61.7" r="4" class="c-red"/>
+<circle cx="533.3" cy="75.2" r="4" class="c-red"/>
+<circle cx="789.0" cy="85.0" r="4" class="c-red"/>
+<circle cx="289.7" cy="97.0" r="4" class="c-red"/>
+<circle cx="145.2" cy="70.1" r="4" class="c-red"/>
+<circle cx="688.7" cy="57.3" r="4" class="c-red"/>
+<circle cx="490.2" cy="44.0" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="497.8" cy="46.6" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="498.7" cy="49.2" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="496.4" cy="51.8" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="495.8" cy="54.4" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="498.2" cy="57.0" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="495.4" cy="59.6" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="490.8" cy="62.2" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="496.7" cy="64.8" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="499.0" cy="67.4" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="493.3" cy="70.0" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="490.4" cy="72.6" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="491.5" cy="75.2" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="489.7" cy="77.8" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="491.7" cy="80.4" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="493.3" cy="83.0" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="491.4" cy="85.6" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="495.2" cy="88.2" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="498.8" cy="90.8" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="493.3" cy="93.4" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="493.3" cy="96.0" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<circle cx="500.2" cy="98.6" r="4" style="fill:var(--warm);stroke:var(--warm)"/>
+<rect x="488" y="38" width="13" height="66" rx="4" style="fill:none;stroke:var(--warm);stroke-width:2;stroke-dasharray:4 3"/>
+<text x="512" y="54" class="t n43-c k-warm t-b">03:10 · puerto 0/3/2:</text><text x="512" y="70" class="t n43-c k-warm">22 en 40 segundos</text>
+<text x="136" y="44" class="t n43-c t-m">sueltos: clientes que apagan su ONT</text>
+<rect x="40" y="160" width="136" height="58" rx="9" class="c-apl"/><text x="52" y="182" class="t t-xs t-b k-apl">PATRÓN</text><text x="52" y="204" class="t t-b">«LOS de ONT»</text>
+<text x="182" y="194" class="t t-b t-m">+</text>
+<rect x="190" y="160" width="136" height="58" rx="9" class="c-apl"/><text x="202" y="182" class="t t-xs t-b k-apl">AGRUPAR POR</text><text x="202" y="204" class="t t-b">puerto PON</text>
+<text x="332" y="194" class="t t-b t-m">+</text>
+<rect x="340" y="160" width="136" height="58" rx="9" class="c-apl"/><text x="352" y="182" class="t t-xs t-b k-apl">VENTANA</text><text x="352" y="204" class="t t-b">2 minutos</text>
+<text x="482" y="194" class="t t-b t-m">+</text>
+<rect x="490" y="160" width="136" height="58" rx="9" class="c-apl"/><text x="502" y="182" class="t t-xs t-b k-apl">UMBRAL</text><text x="502" y="204" class="t t-b">8 mensajes</text>
+<path d="M330 218 v30" class="ln" style="stroke-width:1.6"/>
+<rect x="40" y="250" width="590" height="62" rx="9" class="caja"/>
+<text x="56" y="274" class="t n43-c">Una ventana de 2 minutos se desliza sobre la línea de tiempo, por cada puerto PON.</text>
+<text x="56" y="296" class="t n43-c">Con los puntos sueltos cuenta 1 o 2: nunca llega a 8. Sobre las 03:10 cuenta 22.</text>
+<rect x="40" y="330" width="590" height="50" rx="9" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2"/>
+<text x="56" y="352" class="t t-b k-warm">EVENTO: posible corte de fibra en el puerto 0/3/2</text>
+<text x="56" y="370" class="t n43-c">22 ONT a la vez · los mensajes siguientes se suman a este evento</text>
+<rect x="670" y="160" width="250" height="220" rx="10" class="caja"/>
+<text x="686" y="184" class="t t-xs t-b t-m">CUÁNTOS EVENTOS ABRE</text>
+<text x="686" y="216" class="t n43-c">umbral 1, sin agrupar</text><text x="686" y="236" class="t t-b k-warm">≈ 50</text>
+<text x="686" y="268" class="t n43-c">umbral 8, por equipo</text><text x="686" y="288" class="t t-b t-m">1, sin decir el puerto</text>
+<text x="686" y="320" class="t n43-c">umbral 8, por puerto</text><text x="686" y="340" class="t t-b k-enl">1, a tiempo</text>
+</svg></div><figcaption><b>Una regla, de los mensajes al evento.</b> Arriba, una línea de tiempo de una madrugada en la <code>OLT-NORTE-1</code> con puntos: cada punto es una línea «LOS de ONT», coloreada por puerto PON. Casi todos están sueltos, separados por minutos. A las 03:10, en el puerto <code>0/3/2</code>, aparece un montón de puntos juntos. Debajo, la regla con sus cuatro partes en cajas: patrón «LOS de ONT», agrupar por puerto PON, ventana de 2 minutos, umbral de 8. Una ventana deslizante recorre la línea de tiempo: con los puntos sueltos nunca llega a 8; sobre el montón de las 03:10 llega a 22 y abre un evento «posible corte de fibra en el puerto 0/3/2». A la derecha, cuántos eventos abren otras reglas: con umbral 1, uno por cada punto.</figcaption></figure><div class="prose"><p>Ajustar una regla es un equilibrio. Umbral bajo y ventana larga: se detecta todo, y también mucho ruido. Umbral alto y ventana corta: poco ruido, pero se escapan los problemas que empiezan despacio. Además, una buena regla abre <b>un</b> evento y después espera: si en el minuto siguiente llegan otros veinte mensajes iguales, se suman al mismo evento en lugar de abrir veinte nuevos. Esa idea, la <b>deduplicación</b>, se desarrolla en el capítulo 6.</p></div><div class="lab" id="04-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Del registro a la alarma</h3></div><p class="hint">Una madrugada de registros de la <code>OLT-NORTE-1</code>: pérdidas de señal de ONT y accesos fallidos al equipo. Elige el patrón, cómo agrupar, la ventana y el umbral, y mira en la línea de tiempo cuántos eventos abre tu regla. Busca la regla que detecta el corte de fibra de las 03:10 y el ataque de contraseñas de las 02:00 sin abrir eventos por los clientes que apagan su ONT.</p><style>
+[id="04-lab-2"] svg{min-width:500px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="04-lab-2"] svg .n4b-tx{fill:var(--muted);font-size:12px}
+[id="04-lab-2"] svg .n4b-eje{stroke:var(--line);stroke-width:1}
+[id="04-lab-2"] svg .n4b-m{fill:var(--c-red);opacity:.6}
+[id="04-lab-2"] svg .n4b-al{fill:var(--warm)}
+[id="04-lab-2"] svg .n4b-ok{fill:var(--good)}
+</style>
+<div class="opciones">
+  <label>Patrón
+    <select id="n4b-pat">
+      <option value="los">«LOS de ONT» (pérdida de señal)</option>
+      <option value="auth">«acceso fallido» (contraseña incorrecta)</option>
+    </select></label>
+  <label>Agrupar por
+    <select id="n4b-grp">
+      <option value="nada">nada: todo junto</option>
+      <option value="eq">equipo</option>
+      <option value="fino" selected>puerto PON o dirección de origen</option>
+    </select></label>
+  <label>Ventana
+    <select id="n4b-ven">
+      <option value="1">1 minuto</option>
+      <option value="2" selected>2 minutos</option>
+      <option value="5">5 minutos</option>
+      <option value="10">10 minutos</option>
+      <option value="30">30 minutos</option>
+    </select></label>
+</div>
+<div class="ctls">
+  <label class="ctl">Umbral: mensajes dentro de la ventana <output id="n4b-uv">1</output><input type="range" id="n4b-u" min="1" max="30" step="1" value="1" aria-label="Umbral de mensajes dentro de la ventana"></label>
+</div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n4b-svg" viewBox="0 0 600 190" role="img" aria-label="Línea de tiempo de 00:00 a 06:00 con los mensajes que cumplen el patrón y los eventos que abre la regla"></svg></div>
+<div class="legend"><span><i style="background:var(--c-red)"></i>mensaje que cumple el patrón</span><span><i style="background:var(--good)"></i>evento útil</span><span><i style="background:var(--warm)"></i>evento de ruido</span></div>
+<div class="readout texto" id="n4b-out" aria-live="polite"></div></div></section>
+<section><h2>Retención, volumen y costo</h2><div class="prose"><p>Los registros ocupan lugar, y el lugar cuesta. Haz la cuenta de Fibra Ejemplo: cinco millones de líneas por día, de unos 250 bytes cada una, son 1,25 GB por día en bruto. Los índices que permiten buscar rápido suelen ocupar tanto o más que los datos, y lo prudente es guardar dos copias por si falla un disco. Con eso, cada día de registros ocupa del orden de 5 GB, y un año, casi 2 TB. No es enorme, pero crece con cada equipo y, sobre todo, con el nivel de detalle.</p><p>El peligro más común es el <b>nivel debug</b>. Un técnico que diagnostica un problema pone un equipo en nivel 7 para ver cada paso interno, y se olvida de volverlo atrás. Ese solo equipo puede escribir cientos de líneas por segundo, más que el resto de la red junta. Por eso las plataformas vigilan el volumen por origen y avisan cuando un equipo se dispara.</p><p>Para que el costo no crezca sin control, los registros se guardan por niveles:</p><ul><li><b>Caliente</b> (<i>hot</i>): los últimos días, en discos rápidos y con índice completo. Es donde busca el NOC.</li><li><b>Tibio</b> (<i>warm</i>): semanas o meses, en discos más baratos, con búsquedas más lentas.</li><li><b>Frío</b> (<i>cold</i>) o archivo: meses o años, comprimidos, para auditorías o investigaciones. Recuperarlos puede tardar horas.</li></ul><p>Cuánto tiempo guardar en cada nivel no es una decisión técnica solamente. Los registros de acceso a los equipos pueden ser pedidos por auditorías internas o por la regulación de cada país, y los registros que identifican a clientes caen bajo las leyes de protección de datos. Lo decide el operador con sus áreas de seguridad y legales; la plataforma solo lo cumple.</p></div></section>
+<section><h2>La hora correcta: sin NTP los registros no se pueden comparar</h2><div class="prose"><p>Volvamos a la línea del miércoles. Rodrigo la encuentra porque está a las 00:14:03, justo antes de que el <code>AGR-SUR-1</code> deje de responder a las 00:14:10. Ahora imagina que el reloj de <code>CORE-1</code> estuviera atrasado tres minutos. La línea diría 00:11:03, y la ventana de búsqueda de Rodrigo no la encontraría. O peor: imagina que mira dos equipos con relojes distintos y concluye que el síntoma ocurrió <b>antes</b> que la causa. Con relojes desparejos, el orden de los hechos es mentira.</p><p>Por eso todo equipo de una red de operador pone su reloj en hora con <b>NTP</b> (<i>Network Time Protocol</i>, protocolo de tiempo de red), definido en su versión 4 en la <a href="https://www.rfc-editor.org/rfc/rfc5905" target="_blank" rel="noopener">RFC 5905</a>. Funciona así:</p><ul><li>Hay servidores de hora organizados en <b>estratos</b> (<i>strata</i>). El estrato 0 son los relojes de referencia (relojes atómicos, receptores de GPS); el estrato 1, los servidores conectados directamente a ellos; el estrato 2, los que se sincronizan con los de estrato 1, y así.</li><li>El cliente le pregunta la hora a un servidor y anota cuatro momentos: cuándo salió su pregunta (T1), cuándo la recibió el servidor (T2), cuándo respondió el servidor (T3) y cuándo llegó la respuesta (T4). Con esos cuatro números calcula cuánto tardó el viaje y cuánto está corrido su reloj, suponiendo que la ida y la vuelta tardan lo mismo.</li><li>No corrige de golpe: acelera o frena su reloj de a poco hasta alcanzar la hora correcta, para que el tiempo nunca salte hacia atrás.</li></ul><p>En la práctica, NTP deja los relojes de una red bien armada a pocos milisegundos entre sí, más que suficiente para ordenar registros. Los operadores suelen tener sus propios servidores NTP en el centro de datos, sincronizados con varias fuentes externas, y todos los equipos les preguntan a ellos. Para las redes móviles, que necesitan precisión de microsegundos, existe otro protocolo, PTP, que aquí no hace falta.</p><p>Dos reglas completan el cuadro. <b>Todos los registros con huso horario</b>: lo más seguro es que la plataforma guarde todo en <b>UTC</b> (<i>Coordinated Universal Time</i>, tiempo universal coordinado) y lo muestre en la hora local. Y <b>el NMS vigila la hora</b>: un equipo cuyo reloj se desvía más de un umbral, o que perdió contacto con su servidor NTP, merece una alarma, porque todo lo que escriba desde entonces será difícil de usar.</p></div><figure class="fig fig-flujo" id="04-diagrama-4"><div class="lienzo"><svg viewBox="0 0 920 520" style="min-width:760px" role="img" aria-label="NTP con cuatro marcas de tiempo, como diagrama de secuencia entre CORE-1, el cliente, y el servidor NTP del centro de datos. 1: el cliente pregunta y anota T1 con su propio reloj. 2: el servidor anota T2 al recibir y T3 al responder. 3: el cliente anota T4 al recibir la respuesta. Abajo, las cuentas: el viaje es (T4 menos T1) menos (T3 menos T2) y el desvío del reloj es la mitad de (T2 menos T1) más (T3 menos T4). Ejemplo en milisegundos: T1 1000, T2 882, T3 883, T4 1005; viaje 4 ms, desvío menos 120 ms: el reloj del cliente está adelantado 120 ms y lo corrige de a poco. Al pie, dos líneas de registro de equipos con relojes desparejos, ordenadas por hora: la última línea del AGR-SUR-1 aparece antes que la causa escrita por CORE-1, porque el reloj de CORE-1 está adelantado tres minutos.">
+  <defs>
+    <marker id="n44-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-tra)"/></marker>
+  </defs>
+  <style>.n44-c{font-size:12px}</style>
+  <rect x="80" y="12" width="200" height="50" rx="9" class="caja"/><text x="180" y="34" text-anchor="middle" class="t t-mono t-b">CORE-1</text><text x="180" y="52" text-anchor="middle" class="t n44-c t-m">cliente NTP</text>
+  <rect x="460" y="12" width="200" height="50" rx="9" class="c-tra"/><text x="560" y="34" text-anchor="middle" class="t t-b">Servidor NTP</text><text x="560" y="52" text-anchor="middle" class="t n44-c">centro de datos · estrato 2</text>
+  <line x1="180" y1="62" x2="180" y2="250" class="vida"/><line x1="560" y1="62" x2="560" y2="250" class="vida"/>
+
+  <text x="170" y="96" text-anchor="end" class="t n44-c t-b t-mono">T1</text>
+  <text x="370" y="94" text-anchor="middle" class="t n44-c">① ¿qué hora es? (UDP 123)</text>
+  <line x1="180" y1="100" x2="557" y2="124" class="ln s-tra" style="stroke-width:2.2" marker-end="url(#n44-fl)"/>
+  <text x="570" y="128" class="t n44-c t-b t-mono">T2</text>
+  <text x="570" y="152" class="t n44-c t-b t-mono">T3</text>
+  <text x="604" y="140" class="t n44-c t-m">② recibe y responde</text>
+  <text x="370" y="142" text-anchor="middle" class="t n44-c t-m">la respuesta lleva T1, T2 y T3</text>
+  <line x1="560" y1="150" x2="183" y2="176" class="ln s-tra" style="stroke-width:2.2" marker-end="url(#n44-fl)"/>
+  <text x="170" y="182" text-anchor="end" class="t n44-c t-b t-mono">T4</text>
+  <text x="190" y="212" class="t n44-c t-m">③ anota T4 y hace las cuentas</text>
+
+  <rect x="20" y="258" width="430" height="110" rx="10" class="caja"/>
+  <text x="36" y="282" class="t t-xs t-b t-m">LAS DOS CUENTAS</text>
+  <text x="36" y="306" class="t n44-c t-mono">viaje  = (T4 − T1) − (T3 − T2)</text>
+  <text x="36" y="328" class="t n44-c t-mono">desvío = [(T2 − T1) + (T3 − T4)] ÷ 2</text>
+  <text x="36" y="352" class="t n44-c t-m">supone que la ida y la vuelta tardan lo mismo</text>
+
+  <rect x="470" y="258" width="430" height="110" rx="10" class="c-tra" style="fill-opacity:.6"/>
+  <text x="486" y="282" class="t t-xs t-b k-tra">EJEMPLO, EN MILISEGUNDOS</text>
+  <text x="486" y="306" class="t n44-c t-mono">T1 = 1000 · T2 = 882 · T3 = 883 · T4 = 1005</text>
+  <text x="486" y="328" class="t n44-c t-mono">viaje = 5 − 1 = 4 ms · desvío = −120 ms</text>
+  <text x="486" y="352" class="t n44-c">el reloj del cliente va 120 ms adelantado</text>
+
+  <text x="20" y="400" class="t t-xs t-b k-warm">SIN NTP: DOS RELOJES DESPAREJOS, ORDENADOS POR HORA</text>
+  <rect x="20" y="410" width="880" height="96" rx="10" style="fill:var(--warm-soft);stroke:var(--warm)"/>
+  <text x="36" y="436" class="t n44-c t-mono">00:13:58  AGR-SUR-1   (última línea antes del silencio)</text>
+  <text x="36" y="460" class="t n44-c t-mono">00:17:03  CORE-1      LINKDOWN et-0/0/7 (hacia AGR-SUR-1): perdida de senal  ← reloj 3 min adelantado</text>
+  <text x="36" y="490" class="t n44-c">La causa aparece tres minutos después del síntoma: el orden queda al revés y la búsqueda «antes del síntoma» no la encuentra.</text>
+</svg></div><figcaption><b>NTP: cuatro marcas de tiempo.</b> Dos participantes: el router <code>CORE-1</code> como cliente y el servidor NTP del centro de datos; el tiempo corre hacia abajo. ① El cliente pregunta y anota T1 con su propio reloj. ② El servidor anota T2 al recibir y T3 al responder. ③ El cliente anota T4 al recibir la respuesta. Abajo, las dos cuentas: el viaje, (T4 − T1) − (T3 − T2), y el desvío del reloj, la mitad de [(T2 − T1) + (T3 − T4)]. Al costado, un ejemplo con números en milisegundos: viaje de 4 ms y reloj adelantado 120 ms, que el cliente corrige de a poco. En la parte inferior, dos líneas de registro de equipos con relojes desparejos, ordenadas al revés: el síntoma aparece antes que la causa.</figcaption></figure><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>¿Qué tan bien está tu reloj?</h3></div><p>Vas a comparar el reloj de tu computadora con los servidores públicos de <b>pool.ntp.org</b>, un proyecto de voluntarios que ofrece hora gratis a todo el mundo. Solo se pregunta la hora: no se cambia nada en tu computadora.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac">macOS</button><button type="button" role="tab" data-so="linux">Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>w32tm /query /status</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>w32tm /stripchart /computer:pool.ntp.org /samples:5 /dataonly</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac"><div class="cmd-l"><code>sntp pool.ntp.org</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="linux"><div class="cmd-l"><code>timedatectl</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>En Windows, el primer comando dice de dónde toma la hora tu computadora (<code>Origen</code>) y su estrato. El segundo pregunta cinco veces y muestra el desvío de tu reloj en segundos.</span></li><li><span>En macOS, <code>sntp</code> muestra el desvío (el número con <code>+</code> o <code>−</code>) y el margen de error.</span></li><li><span>En Linux, busca la línea <code>System clock synchronized</code>: dice si tu reloj se está sincronizando por NTP.</span></li><li><span>Anota el desvío y repite dentro de unos minutos.</span></li></ol><p><b>Qué observar:</b> el desvío suele ser de milisegundos o de pocas décimas de segundo; si es de varios segundos, tu computadora no está sincronizando. Las cinco muestras de Windows no dan exactamente lo mismo, porque cada viaje por Internet tarda distinto y NTP supone que la ida y la vuelta tardan igual. En una red de gestión, con servidores NTP propios y cercanos, ese desvío baja a pocos milisegundos. Para ordenar registros alcanza de sobra; con relojes corridos varios minutos, como los de un equipo sin NTP, una investigación como la del miércoles se vuelve imposible.</p></div></section>
+<section><h2>Los registros de seguridad y el SIEM son otro uso del mismo dato</h2><div class="prose"><p>Entre las líneas de syslog hay muchas que no hablan de fallas sino de <b>personas</b>: «el usuario <code>admin</code> entró desde 10.10.200.15», «falló la contraseña tres veces», «se cambió la configuración de la interfaz 3». Para el NOC son útiles: un cambio de configuración cinco minutos antes de una caída es el primer sospechoso. Pero para el área de seguridad son la materia prima de su trabajo.</p><p>Ese trabajo se hace con un <b>SIEM</b> (<i>Security Information and Event Management</i>, gestión de información y eventos de seguridad): una plataforma que junta registros de toda la empresa, no solo de la red (servidores, cortafuegos, aplicaciones, accesos de empleados), y busca en ellos señales de ataque. Sus reglas se parecen a las del NOC, pero sus preguntas son otras: «¿alguien está probando contraseñas?», «¿un usuario entró a un equipo a una hora rara, desde un lugar raro?», «¿se borraron registros?». Ejemplos del mercado son <b>Wazuh</b>, de código abierto, y las versiones de seguridad de Elastic o de otras plataformas comerciales.</p><p>La regla práctica es simple: <b>el mismo dato, dos destinos</b>. La plataforma de registros del NOC reenvía una copia de las líneas de acceso y de cambios al SIEM, y el SIEM es de seguridad, con su propio equipo, sus propias reglas y su propia retención. El NOC no investiga ataques, y seguridad no diagnostica fibras cortadas. El curso general lo trata en su <a href="https://aaramirez.github.io/telco/32-seguridad-en-un-telco.html" target="_blank" rel="noopener">capítulo 32, Seguridad en un telco</a>.</p></div><div class="ml"><b>En la práctica</b><p>Cuando investigues una falla en los registros, empieza por la hora del primer síntoma que dio el NMS y busca hacia atrás, no hacia adelante: lo que pasó después son consecuencias. Busca primero en los vecinos del equipo afectado, porque un equipo aislado no puede contar lo que le pasó. Y desconfía de una línea que parece causa pero está fuera de orden por segundos o minutos: antes de sacar conclusiones, revisa que los relojes de esos equipos estén sincronizados.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región sufrió una caída intermitente de un router de agregación durante una semana: se reiniciaba de madrugada, siempre a horas distintas. Los registros del propio router no explicaban nada, porque el reinicio borraba su memoria, y la plataforma central tampoco tenía nada útil: el router mandaba sus líneas por UDP, y en el instante previo al reinicio el procesador estaba tan cargado que las últimas se perdían. La pista apareció al comparar con los registros de los vecinos y con los de la energía de la central: cada reinicio coincidía, al segundo, con una conmutación del sistema de respaldo. Pero solo después de corregir el reloj del sistema de energía, que estaba atrasado once minutos y sin NTP. El arreglo fue doble: cambiar el transporte de los routers críticos a TCP y sumar todos los equipos de energía al servidor NTP.</p></div><div class="prose"><p>Lo que te llevas de este capítulo: <b>un registro sirve cuando está centralizado, con la hora correcta y con reglas que lo conviertan en aviso.</b> Suelto en cada equipo, se pierde con el primer reinicio; con relojes desparejos, cuenta la historia en desorden; y sin reglas, es un pajar donde nadie busca hasta que es tarde.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué dos datos junta la prioridad de una línea de syslog y cómo se calcula?</summary><p>La facilidad (qué parte del sistema escribe) y la severidad (qué tan grave es): prioridad = facilidad × 8 + severidad. Por ejemplo, <code>&lt;187&gt;</code> es <code>local7</code> (23) con severidad 3, error.</p></details><details><summary>¿Por qué la línea que explica el corte del miércoles la escriben <code>CORE-1</code> y <code>CORE-2</code>, y no el <code>AGR-SUR-1</code>?</summary><p>Porque la central Sur quedó aislada: sus equipos siguen escribiendo, pero sus líneas ya no llegan al colector. El vecino del otro lado de la fibra sí puede contar lo que vio.</p></details><details><summary>¿Cuáles son las cuatro partes de una regla que convierte mensajes en un evento?</summary><p>El patrón (qué mensajes), la agrupación (de quién se cuentan), la ventana (en cuánto tiempo) y el umbral (cuántos hacen falta).</p></details><details><summary>¿Por qué una ONT con pérdida de señal no merece un evento, y veinte del mismo puerto PON en un minuto sí?</summary><p>Una sola suele ser un cliente que apagó su equipo. Veinte del mismo puerto a la vez apuntan a algo compartido, como una fibra cortada antes del splitter.</p></details><details><summary>¿Qué pasa con una investigación si dos equipos tienen los relojes corridos varios minutos?</summary><p>Los registros quedan en desorden: una búsqueda por hora no encuentra la causa, o el síntoma parece anterior a la causa. Por eso todo equipo se sincroniza por NTP.</p></details><details><summary>¿Qué es un SIEM y por qué recibe una copia de los registros de la red?</summary><p>Es la plataforma de seguridad que junta registros de toda la empresa para detectar ataques. Recibe las líneas de acceso y de cambios de los equipos, el mismo dato que el NOC usa para otra cosa.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es una expresión regular y cómo se escribe una que saque el número de ONT de un mensaje como «ONT 0/3/2/14 LOS»?<small>Pista: busca «expresiones regulares grupos de captura» y prueba en regex101.com.</small></li><li>¿Qué es la facilidad <code>auth</code> de syslog y por qué los sistemas Linux separan los registros de acceso de los demás?<small>Pista: busca «syslog facility auth authpriv».</small></li><li>¿Qué es PTP (IEEE 1588) y por qué las redes móviles necesitan una precisión de hora mucho mayor que la de NTP?<small>Pista: busca «Precision Time Protocol 5G sincronización de fase».</small></li><li>¿Qué es un índice invertido y por qué permite buscar una palabra entre miles de millones de líneas en segundos?<small>Pista: busca «inverted index search engine».</small></li><li>¿Qué exige la ley de protección de datos de tu país sobre cuánto tiempo se pueden guardar registros que identifican a personas?<small>Pista: busca el nombre de la ley de datos personales de tu país y «plazo de conservación».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.rfc-editor.org/rfc/rfc5424" target="_blank" rel="noopener">RFC 5424: el protocolo syslog (inglés) <small>norma</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc5905" target="_blank" rel="noopener">RFC 5905: NTP versión 4 (inglés) <small>norma</small></a><a class="vid" href="https://go2docs.graylog.org/current/home.htm" target="_blank" rel="noopener">Documentación de Graylog (inglés) <small>herramienta</small></a><a class="vid" href="https://www.ntppool.org/es/" target="_blank" rel="noopener">El proyecto pool.ntp.org <small>herramienta</small></a><a class="vid" href="https://aaramirez.github.io/telco/27-gestion-de-red.html" target="_blank" rel="noopener">Gestión de red, capítulo 27 de Cómo funciona un telco <small>lectura</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  let s=20261125;const r=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  const C=['CENTRO','NORTE','SUR','ESTE','OESTE','PUERTO','LAGO','VALLE'];
+  const EQ=[];C.forEach(c=>{EQ.push('AGR-'+c+'-1','BNG-'+c+'-1','BNG-'+c+'-2');for(let i=1;i<=6;i++)EQ.push('OLT-'+c+'-'+i);});
+  EQ.push('CORE-1','CORE-2','RADIUS-1','ACS-1');
+  const SV=['emerg','alert','crit','err','warning','notice','info','debug'];
+  const pick=a=>a[Math.floor(r()*a.length)];
+  const ont=()=>'0/'+(1+Math.floor(r()*8))+'/'+(1+Math.floor(r()*16))+'/'+(1+Math.floor(r()*64));
+  const L=[];
+  const add=(t,eq,sv,msg,causa)=>L.push({t,eq,sv,msg,causa:!!causa});
+  const CORTE=44*60+3; // 00:14:03 en segundos desde las 23:30
+  while(L.length<9960){
+    const t=Math.floor(r()*3600), eq=pick(EQ);
+    if(eq.includes('-SUR-')&&t>=CORTE-3)continue;
+    const k=r(); let sv,msg;
+    if(eq.startsWith('BNG')){if(k<.85){sv=6;msg='sesion PPPoE '+(r()<.5?'iniciada':'terminada')+' en '+'xpon '+ont();}else if(k<.97){sv=7;msg='dhcp: renovacion de direccion';}else{sv=4;msg='RADIUS: respuesta lenta (1200 ms)';}}
+    else if(eq.startsWith('OLT')){if(k<.6){sv=6;msg='ONT '+ont()+' registrada';}else if(k<.9){sv=4;msg='ONT '+ont()+' LOS';}else if(k<.97){sv=7;msg='omci: lectura de contadores';}else{sv=4;msg='temperatura tarjeta 2: 66 C';}}
+    else if(eq==='RADIUS-1'||eq==='ACS-1'){sv=6;msg=eq==='ACS-1'?'Inform periodico recibido':'Access-Accept enviado';}
+    else{if(k<.7){sv=6;msg='ntp: sincronizado, desvio 2 ms';}else if(k<.9){sv=6;msg='ssh: sesion cerrada usuario noc-turno';}else{sv=5;msg='snmp: consulta desde 10.10.0.21';}}
+    add(t,eq,sv,msg);
+  }
+  add(13*60+12,'OLT-OESTE-4',3,'interfaz gpon 0/1/3 DOWN: sin ONT activas');
+  add(13*60+14,'OLT-OESTE-4',3,'interfaz gpon 0/1/3 UP');
+  add(11*60+40,'BNG-PUERTO-2',3,'RADIUS: tiempo de espera agotado (reintento 1)');
+  add(43*60+40,'CORE-2',5,'config: usuario noc-turno guardo cambios en et-0/0/9');
+  add(43*60+58,'AGR-SUR-1',6,'ntp: sincronizado, desvio 2 ms');
+  add(CORTE,'CORE-1',3,'LINKDOWN et-0/0/7 (hacia AGR-SUR-1) DOWN: perdida de senal optica',true);
+  add(CORTE,'CORE-2',3,'LINKDOWN et-0/0/7 (hacia AGR-SUR-1) DOWN: perdida de senal optica',true);
+  add(CORTE+1,'CORE-1',3,'isis: adyacencia con AGR-SUR-1 DOWN (hold time vencido)');
+  add(CORTE+2,'CORE-1',4,'bfd: sesion con AGR-SUR-1 DOWN');
+  for(let i=0;i<31;i++)add(CORTE+30+i*4,'RADIUS-1',4,'NAS BNG-SUR-'+(1+i%2)+': sin actualizaciones de contabilidad');
+  L.sort((a,b)=>a.t-b.t);
+  const hora=t=>{let m=Math.floor(t/60),h=23,mm=30+m;if(mm>=60){h=0;mm-=60;}return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0')+':'+String(t%60).padStart(2,'0');};
+  const hm=m=>hora(m*60).slice(0,5);
+  const porMin=[...Array(60)].map(()=>[0,0]);L.forEach(l=>{porMin[Math.floor(l.t/60)][l.eq.includes('-SUR-')?0:1]++;});
+  function calc(){
+    let d=+$('#n4a-d').value,h=+$('#n4a-h').value;if(h<=d){h=d+1;$('#n4a-h').value=h;}
+    $('#n4a-dv').textContent=hm(d);$('#n4a-hv').textContent=hm(h);
+    const sv=+$('#n4a-sev').value,eq=$('#n4a-eq').value.trim().toUpperCase(),tx=$('#n4a-tx').value.trim().toLowerCase();
+    const F=L.filter(l=>l.sv<=sv&&l.t>=d*60&&l.t<h*60&&(!eq||l.eq.includes(eq))&&(!tx||l.msg.toLowerCase().includes(tx)));
+    // histograma
+    const mx=Math.max(...porMin.map(p=>Math.max(p[0],p[1]*0.25)));
+    let g='<rect x="'+(40+d*9.2)+'" y="10" width="'+((h-d)*9.2)+'" height="120" class="n4a-sel"/><line x1="40" y1="130" x2="592" y2="130" class="n4a-eje"/>';
+    porMin.forEach((p,i)=>{const x=40+i*9.2,ho=p[1]/4/mx*110,hs=p[0]/mx*110;g+='<rect x="'+x+'" y="'+(130-ho)+'" width="4" height="'+ho+'" class="n4a-otro"/><rect x="'+(x+4.2)+'" y="'+(130-hs)+'" width="4" height="'+hs+'" class="n4a-sur"/>';});
+    [0,15,30,45,60].forEach(m=>{g+='<text x="'+(40+m*9.2)+'" y="150" text-anchor="'+(m===60?'end':m===0?'start':'middle')+'" class="n4a-tx">'+hm(m)+'</text>';});
+    g+='<text x="40" y="166" class="n4a-tx">barras azules a escala 1:4 (el resto de la red escribe mucho más)</text>';
+    $('#n4a-svg').innerHTML=g;
+    const prim=F[0], idx=F.findIndex(l=>l.causa);
+    $('#n4a-lista').innerHTML=F.slice(0,14).map(l=>{const t=hora(l.t)+'  '+l.eq.padEnd(13)+' '+SV[l.sv].padEnd(8)+' '+l.msg;return l.causa?'<b>'+t+'</b>':t.replace(/&/g,'&amp;').replace(/</g,'&lt;');}).join('\n')+(F.length>14?'\n… y '+(F.length-14).toLocaleString('es')+' líneas más':'');
+    let est;
+    if(prim&&prim.causa)est='<span class="ok">¡Encontraste la causa! Las primeras líneas son de CORE-1 y CORE-2: en el mismo segundo, sus dos enlaces hacia la central Sur cayeron por pérdida de señal óptica. Dos enlaces que van por el mismo cable: cable cortado, hay que mandar a la cuadrilla.</span>';
+    else if(idx>=0&&idx<14)est='<span class="big">La línea que explica todo está en la lista (resaltada), pero no es la primera. Ajusta la hora o el texto hasta que lo sea.</span>';
+    else if(idx<0&&F.length)est='<span class="warn">La causa no pasa tus filtros. Revisa la hora: el NMS vio caer al AGR-SUR-1 a las 00:14.</span>';
+    else est='<span class="warn">Ninguna línea pasa los filtros.</span>';
+    $('#n4a-out').innerHTML='<span class="big">'+F.length.toLocaleString('es')+' de '+L.length.toLocaleString('es')+' líneas pasan los filtros</span>'+est+
+      '<span>Pistas: mira en el gráfico cuándo se calla la central Sur; sus equipos no pueden contar lo que les pasó. Busca en sus vecinos.</span>';
+  }
+  ['#n4a-sev','#n4a-eq','#n4a-tx','#n4a-d','#n4a-h'].forEach(x=>$(x).addEventListener('input',calc));
+  $('#n4a-sev').addEventListener('change',calc);
+  calc();
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  let s=31;const r=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  const M={los:[],auth:[]};
+  const pons=[];for(let a=1;a<=4;a++)for(let b=1;b<=8;b++)pons.push('0/'+a+'/'+b);
+  for(let i=0;i<28;i++){let t=r()*360;if(t>187&&t<193)t+=10;M.los.push({t,g:pons[Math.floor(r()*pons.length)],real:false});}
+  for(let i=0;i<22;i++)M.los.push({t:190+r()*0.67,g:'0/3/2',real:true});
+  const ips=['10.10.200.15','10.10.200.31','10.10.200.44'];
+  for(let i=0;i<6;i++){let t=r()*360;if(t>118&&t<126)t+=12;M.auth.push({t,g:ips[i%3],real:false});}
+  for(let i=0;i<40;i++)M.auth.push({t:120+r()*3,g:'203.0.113.45',real:true});
+  M.los.sort((a,b)=>a.t-b.t);M.auth.sort((a,b)=>a.t-b.t);
+  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0');
+  function calc(){
+    const pat=$('#n4b-pat').value,grp=$('#n4b-grp').value,W=+$('#n4b-ven').value,N=+$('#n4b-u').value;
+    $('#n4b-uv').textContent=N;
+    const D=M[pat], vent={}, ult={}, A=[];
+    D.forEach(m=>{
+      const k=grp==='nada'?'*':grp==='eq'?'OLT-NORTE-1':m.g;
+      (vent[k]=vent[k]||[]).push(m);
+      vent[k]=vent[k].filter(x=>x.t>m.t-W);
+      if(vent[k].length>=N&&!(ult[k]!==undefined&&m.t<ult[k]+W)){
+        ult[k]=m.t;
+        const util=vent[k].filter(x=>x.real).length>=Math.min(N,vent[k].length)*0.5&&m.real;
+        A.push({t:m.t,util,k});
+      }
+    });
+    const X=t=>30+t/360*560;
+    let h='<line x1="30" y1="120" x2="590" y2="120" class="n4b-eje"/>';
+    for(let i=0;i<=6;i++)h+='<text x="'+X(i*60)+'" y="138" text-anchor="middle" class="n4b-tx">0'+i+':00</text>';
+    D.forEach((m,i)=>{h+='<circle cx="'+X(m.t).toFixed(1)+'" cy="'+(m.real?44+(i%22)*3:60+(i*13%50))+'" r="3.2" class="n4b-m"/>';});
+    A.forEach(a=>{const x=X(a.t);h+='<path d="M'+x.toFixed(1)+' 124 l-6 12 h12z" class="'+(a.util?'n4b-ok':'n4b-al')+'" transform="translate(0,26)"/>';});
+    h+='<text x="30" y="20" class="n4b-tx">mensajes «'+(pat==='los'?'LOS de ONT':'acceso fallido')+'» en la OLT-NORTE-1 · triángulos: eventos que abre tu regla</text>';
+    h+='<text x="30" y="182" class="n4b-tx">'+(pat==='los'?'los puntos altos de las 03:10 son el puerto 0/3/2':'los puntos altos de las 02:00 vienen de 203.0.113.45')+'</text>';
+    $('#n4b-svg').innerHTML=h;
+    const ut=A.filter(a=>a.util).length, ru=A.length-ut;
+    const hecho=ut>=1, limpio=hecho&&ru===0;
+    const que=pat==='los'?'el corte de fibra del puerto 0/3/2 (03:10)':'el ataque de contraseñas desde 203.0.113.45 (02:00)';
+    let consejo;
+    if(limpio)consejo='<span class="ok">Regla lista: detecta '+que+' con '+ut+' evento'+(ut>1?'s':'')+' y ningún evento de ruido.'+(grp!=='fino'?' Pero fíjate: al agrupar por '+(grp==='eq'?'equipo':'nada')+', el evento no dice '+(pat==='los'?'qué puerto':'qué dirección')+'. Agrupar más fino da más información.':'')+'</span>';
+    else if(!hecho)consejo='<span class="warn">Tu regla no detecta '+que+'. Baja el umbral o agranda la ventana.</span>';
+    else consejo='<span class="warn">Detecta '+que+', pero abre '+ru+' evento'+(ru>1?'s':'')+' de ruido: '+(pat==='los'?'clientes que apagan su ONT':'técnicos que se equivocan de contraseña')+'. Sube el umbral o agrupa más fino.</span>';
+    $('#n4b-out').innerHTML='<span class="big">'+D.length+' mensajes · '+A.length+' evento'+(A.length!==1?'s':'')+' abiertos</span>'+
+      '<span>Útiles: '+ut+' · ruido: '+ru+(A.length?' · primero a las '+hm(A[0].t):'')+'.</span>'+consejo+
+      '<span>Después de abrir un evento, la regla espera una ventana antes de abrir otro para el mismo grupo: los mensajes que siguen se suman al mismo evento.</span>';
+  }
+  ['#n4b-pat','#n4b-grp','#n4b-ven','#n4b-u'].forEach(x=>{$(x).addEventListener('input',calc);$(x).addEventListener('change',calc);});
+  calc();
+})();
+</script>
+</body>
+</html>

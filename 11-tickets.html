@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tickets · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="tickets">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 11 DE 13</span><h1>El ticket: del aviso a la solución</h1><p class="lede">Una alarma dice que algo pasa; un ticket dice quién se ocupa, desde cuándo, con qué plazo y cómo terminó. Este capítulo sigue los tickets de la semana del NOC de Fibra Ejemplo, desde el que abre el NMS solo hasta el ticket padre que reúne cuarenta llamadas de un mismo corte.</p></header>
+<section><div class="prose"><p>Miércoles, 00:22. Hace ocho minutos que una retroexcavadora cortó la fibra troncal que une la central Sur de Fibra Ejemplo con el centro de datos. El NMS ya redujo la tormenta de 3.214 eventos a una sola causa (el capítulo 7 cuenta cómo) y Daniela, la operadora del turno de noche, ya sabe qué pasó. Pero en el centro de atención el teléfono empieza a sonar. Un cliente de Los Pinos dice que se quedó sin Internet en medio de una película. Otro, dos calles más allá, dice lo mismo. Al cuarto de hora ya son quince.</p><p>Si cada agente abre un caso nuevo para cada llamada, el NOC recibe quince investigaciones de un problema que ya está investigando, y cada agente le pide a cada cliente que reinicie su router, que no tiene nada que ver. Si en cambio existe <b>un</b> expediente del corte, y cada llamada se cuelga de él, el agente ve en su pantalla «falla masiva en su zona» y el cliente cuelga en un minuto sabiendo qué pasa.</p><p>Ese expediente se llama <b>ticket</b>. Este capítulo explica qué es, cómo nace, cómo se agrupan los de un corte y cómo se cierra, con los tickets de la semana del NOC que recorre el curso.</p></div></section>
+<section><h2>Incidente, problema y cambio, en palabras simples</h2><div class="analogia"><b>Imagínalo así</b><p>Piensa en la guardia de un hospital. Llega un paciente con fiebre: lo atienden, le bajan la fiebre y se va a casa. Eso es apagar el incendio. Si en una semana llegan treinta pacientes del mismo barrio con la misma fiebre, alguien tiene que preguntarse por qué: ¿el agua? Esa investigación no cura a nadie esa noche, pero evita los próximos treinta. Y si resulta que es el agua, la solución es cambiar una cañería, una obra que se planifica, se aprueba y se hace con cuidado para no dejar sin agua a todo el barrio.</p></div><div class="prose"><p>Un <b>ticket</b> (<i>ticket</i>, también «caso» o «expediente») es un registro con número que dice qué pasó, a quién le pasó, quién lo tiene, en qué estado está, qué plazo tiene y qué se hizo. Todo lo que el NOC hace queda escrito en uno. La forma más usada de ordenarlos viene de <b>ITIL</b> (<i>Information Technology Infrastructure Library</i>, biblioteca de infraestructura de tecnologías de la información), un conjunto de buenas prácticas para operar servicios de tecnología. ITIL distingue tres clases de ticket, que son las tres partes de la analogía:</p><ul><li><b>Incidente</b> (<i>incident</i>): una interrupción o una degradación del servicio que hay que <b>restablecer</b> cuanto antes. El paciente con fiebre. La meta es que el cliente vuelva a tener servicio, aunque la causa de fondo quede pendiente.</li><li><b>Problema</b> (<i>problem</i>): la <b>causa de fondo</b> de uno o varios incidentes, la que hay que encontrar para que no se repitan. La pregunta por el agua. La meta no es la rapidez sino que no vuelva a pasar.</li><li><b>Cambio</b> (<i>change</i>): una modificación planificada de la red o de un sistema: agregar un enlace, cambiar una tarjeta, actualizar el software de una OLT. La cañería nueva. La meta es hacerlo sin romper nada.</li></ul><p>La semana del NOC de Fibra Ejemplo tiene los tres. El lunes a las 21:40, el enlace de subida de la <code>OLT-NORTE-3</code> hacia el router de agregación <code>AGR-NORTE-1</code> llega al 96 %: es un incidente de rendimiento, el <code>INC-24081</code>, que se mitiga esa noche moviendo parte del tráfico. Pero ingeniería ve que el enlace se llena todas las noches desde hace un mes: eso es un problema, el <code>PRB-0409</code>, cuya causa es simple, la OLT creció y su enlace no. La solución es un cambio, el <code>CHG-1187</code>: agregar un segundo enlace de subida en una ventana de mantenimiento (capítulo 12).</p></div><figure class="fig fig-esquema" id="11-diagrama-1"><div class="lienzo"><svg viewBox="0 0 960 420" style="min-width:740px" role="img" aria-label="Incidente, problema y cambio. A la izquierda, cuatro incidentes del enlace saturado de la OLT-NORTE-3 en noches distintas, cada uno restablecido y cerrado. Al centro, el problema PRB-0409 que los junta y encuentra la causa: la OLT creció y su enlace de subida no. A la derecha, el cambio CHG-1187, el segundo enlace de subida, que se planifica, se aprueba y se hace en una ventana de mantenimiento. Debajo de cada columna, la pregunta que responde.">
+  <defs>
+    <marker id="n111-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n111-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+
+  
+  <rect x="10" y="10" width="290" height="330" rx="12" class="d-oper" style="fill-opacity:.35"/>
+  <text x="26" y="36" class="t t-xs t-b k-oper">INCIDENTES · RESTABLECER</text>
+  <g class="t t-s">
+    <rect x="30" y="54" width="250" height="52" rx="8" class="caja"/>
+    <text x="44" y="76" class="t-mono t-b">INC-23950</text><text x="44" y="94" class="t-m">jueves anterior · enlace al 91 %</text>
+    <rect x="30" y="118" width="250" height="52" rx="8" class="caja"/>
+    <text x="44" y="140" class="t-mono t-b">INC-24012</text><text x="44" y="158" class="t-m">sábado anterior · enlace al 94 %</text>
+    <rect x="30" y="182" width="250" height="52" rx="8" class="caja"/>
+    <text x="44" y="204" class="t-mono t-b">INC-24060</text><text x="44" y="222" class="t-m">domingo · enlace al 93 %</text>
+    <rect x="30" y="246" width="250" height="68" rx="8" class="c-apl"/>
+    <text x="44" y="268" class="t-mono t-b">INC-24081</text><text x="44" y="286">lunes 21:40 · enlace al 96 %</text><text x="44" y="304">se mitiga moviendo tráfico</text>
+  </g>
+
+  
+  <rect x="335" y="10" width="290" height="330" rx="12" class="d-sis" style="fill-opacity:.35"/>
+  <text x="351" y="36" class="t t-xs t-b k-sis">PROBLEMA · ENTENDER LA CAUSA</text>
+  <rect x="355" y="110" width="250" height="150" rx="10" class="caja"/>
+  <text x="480" y="138" text-anchor="middle" class="t t-b t-mono">PRB-0409</text>
+  <text x="480" y="162" text-anchor="middle" class="t t-s">se repite casi todas las noches</text>
+  <text x="480" y="184" text-anchor="middle" class="t t-s">causa: la OLT sumó clientes</text>
+  <text x="480" y="202" text-anchor="middle" class="t t-s">y su enlace de subida no creció</text>
+  <text x="480" y="232" text-anchor="middle" class="t t-s t-m">no cura a nadie esta noche:</text>
+  <text x="480" y="248" text-anchor="middle" class="t t-s t-m">evita los próximos incidentes</text>
+  <path d="M282 80C320 80 320 150 352 160M282 144C318 144 324 170 352 172M282 208C318 208 324 190 352 186M282 280C320 280 320 220 352 210" class="ln" marker-end="url(#n111-fl)"/>
+
+  
+  <rect x="660" y="10" width="290" height="330" rx="12" class="d-casa" style="fill-opacity:.35"/>
+  <text x="676" y="36" class="t t-xs t-b k-casa">CAMBIO · ARREGLAR SIN ROMPER</text>
+  <rect x="680" y="90" width="250" height="190" rx="10" class="caja"/>
+  <text x="805" y="118" text-anchor="middle" class="t t-b t-mono">CHG-1187</text>
+  <text x="805" y="142" text-anchor="middle" class="t t-s">segundo enlace de subida</text>
+  <text x="805" y="160" text-anchor="middle" class="t t-s">OLT-NORTE-3 → AGR-NORTE-1</text>
+  <g class="t t-s">
+    <text x="700" y="192">① planificar y probar</text>
+    <text x="700" y="212">② aprobar, con vuelta atrás</text>
+    <text x="700" y="232">③ avisar a los afectados</text>
+    <text x="700" y="252">④ hacerlo en la ventana</text>
+    <text x="700" y="272">⑤ verificar y cerrar</text>
+  </g>
+  <line x1="606" y1="185" x2="678" y2="185" class="ln s-apl" style="stroke-width:2.4" marker-end="url(#n111-fl-apl)"/>
+
+  
+  <g class="t t-b" text-anchor="middle">
+    <text x="155" y="372">«¿Cómo vuelve el servicio?»</text>
+    <text x="480" y="372">«¿Por qué pasa?»</text>
+    <text x="805" y="372">«¿Cómo lo arreglamos sin romper nada?»</text>
+  </g>
+  <g class="t t-s t-m" text-anchor="middle">
+    <text x="155" y="396">se mide en minutos hasta restablecer</text>
+    <text x="480" y="396">se mide en incidentes evitados</text>
+    <text x="805" y="396">se mide en cambios exitosos a la primera</text>
+  </g>
+</svg></div><figcaption><b>Incidente, problema y cambio.</b> Tres columnas de izquierda a derecha. A la izquierda, los incidentes del enlace saturado de la <code>OLT-NORTE-3</code>: varias noches seguidas con el mismo aviso, cada uno con su ticket que se restablece y se cierra. Al centro, el problema <code>PRB-0409</code>, que junta esos incidentes y pregunta por la causa: la OLT creció y su enlace de subida no. A la derecha, el cambio <code>CHG-1187</code>, el segundo enlace, que se planifica, se aprueba y se hace en una ventana. Debajo de cada columna, la pregunta que responde: «¿cómo vuelve el servicio?», «¿por qué pasa?» y «¿cómo lo arreglamos sin romper nada?».</figcaption></figure><div class="prose"><p>La distinción parece burocrática, pero cambia lo que se mide. Un incidente se mide por cuánto tardó en volver el servicio; un problema, por cuántos incidentes evitó; un cambio, por si salió bien a la primera. Un NOC que solo maneja incidentes vive apagando el mismo incendio todas las noches.</p></div></section>
+<section><h2>Tickets automáticos desde una alarma</h2><div class="prose"><p>¿Quién abre el ticket? Puede abrirlo una persona: un agente de atención cuando llama un cliente, o un operador del NOC cuando ve algo raro. Pero la mayoría de los tickets del NOC los abre <b>el propio NMS</b>, sin que nadie escriba nada.</p><p>El mecanismo es una regla en el motor de alarmas: «si se activa una alarma de tal tipo y tal severidad, y sigue activa después de tantos minutos, abre un ticket en la mesa de ayuda». La <b>mesa de ayuda</b> (<i>service desk</i>) es el sistema donde viven los tickets. El NMS le habla por su <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación de aplicaciones), la puerta que un programa ofrece para que otros programas le pidan cosas: le manda un pedido con el equipo, la alarma, la severidad y la hora, y la mesa le devuelve el número del ticket nuevo. El NMS guarda ese número junto a la alarma, para que la historia quede unida.</p><p>El viaje completo tiene más pasos de los que parece:</p><ol class="steps"><li><span>El NMS detecta la condición y activa la alarma (capítulo 6).</span></li><li><span>La correlación la marca como causa o como síntoma (capítulo 7). <b>Solo las causas abren ticket</b>; los síntomas se cuelgan de la causa.</span></li><li><span>La regla espera un rato corto, por ejemplo tres minutos, por si la alarma se despeja sola: un enlace que parpadea no merece un ticket.</span></li><li><span>El NMS pide el ticket a la mesa de ayuda por su API. Si ya hay un ticket abierto para la misma alarma, en vez de abrir otro <b>le agrega una nota</b>: es la deduplicación del capítulo 6, aplicada a los tickets.</span></li><li><span>La mesa de ayuda asigna el ticket a una cola (NOC, transmisión, energía) según el tipo de equipo, y notifica al guardia (capítulo 8).</span></li><li><span>Cuando la alarma se despeja, el NMS se lo dice a la mesa, que pasa el ticket a «resuelto». <b>No lo cierra solo</b>: alguien confirma que el servicio volvió y anota la causa.</span></li></ol></div><figure class="fig fig-flujo" id="11-diagrama-2"><div class="lienzo"><svg viewBox="0 0 960 610" style="min-width:760px" role="img" aria-label="Flujo de un ticket automático. Participantes: el equipo, el NMS, la mesa de ayuda y el NOC. Uno, el equipo deja de responder o manda un aviso. Dos, el NMS activa la alarma, la correlaciona y espera unos minutos. Tres, el NMS pide el ticket por la API. Cuatro, la mesa devuelve el número. Cinco, la mesa asigna el ticket a la cola del NOC y avisa al guardia. Seis, el NOC lo reconoce. Siete, la alarma se despeja y el NMS lo informa. Ocho, la mesa pasa el ticket a resuelto. Nueve, el operador confirma el servicio, anota la causa y cierra. A la derecha, las fases detectar, registrar, atender y cerrar.">
+  <defs>
+    <marker id="n112-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n112-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n112-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+    <symbol id="n112-rt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="8" rx="1.6"/><path d="M7 13h.01M10 13h.01M15 13h3"/><path d="M8 6l4-3 4 3"/></g></symbol>
+    <symbol id="n112-mon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M6 12l3-3 3 2 5-5"/></g></symbol>
+    <symbol id="n112-tk" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M9 9h6M9 12h6M9 15h4"/></g></symbol>
+    <symbol id="n112-per" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></g></symbol>
+  </defs>
+
+  
+  <rect x="20" y="14" width="150" height="54" rx="10" class="caja"/><use href="#n112-rt" x="30" y="25" width="30" height="30" class="ico"/>
+  <text x="68" y="38" class="t t-b">Equipo</text><text x="68" y="56" class="t t-s t-m">router u OLT</text>
+  <rect x="215" y="14" width="150" height="54" rx="10" class="c-red"/><use href="#n112-mon" x="225" y="25" width="30" height="30" class="ico"/>
+  <text x="263" y="38" class="t t-b">NMS</text><text x="263" y="56" class="t t-s">alarmas</text>
+  <rect x="410" y="14" width="160" height="54" rx="10" class="c-apl"/><use href="#n112-tk" x="420" y="25" width="30" height="30" class="ico"/>
+  <text x="458" y="38" class="t t-b">Mesa de ayuda</text><text x="458" y="56" class="t t-s">tickets</text>
+  <rect x="615" y="14" width="150" height="54" rx="10" class="caja"/><use href="#n112-per" x="625" y="25" width="30" height="30" class="ico"/>
+  <text x="663" y="38" class="t t-b">NOC</text><text x="663" y="56" class="t t-s t-m">operador de turno</text>
+  <line x1="95" y1="68" x2="95" y2="560" class="vida"/>
+  <line x1="290" y1="68" x2="290" y2="560" class="vida"/>
+  <line x1="490" y1="68" x2="490" y2="560" class="vida"/>
+  <line x1="690" y1="68" x2="690" y2="560" class="vida"/>
+
+  
+  <line x1="95" y1="104" x2="288" y2="106" class="ln s-red" style="stroke-width:2.2" marker-end="url(#n112-fl-red)"/>
+  <text x="104" y="96" class="t t-s">① no responde o avisa</text>
+  <rect x="270" y="122" width="40" height="58" rx="4" class="c-red"/>
+  <text x="318" y="138" class="t t-s">② activa la alarma,</text>
+  <text x="318" y="154" class="t t-s">la correlaciona (¿causa?)</text>
+  <text x="318" y="170" class="t t-s t-m">y espera unos minutos</text>
+
+  
+  <line x1="290" y1="216" x2="488" y2="218" class="ln s-apl" style="stroke-width:2.4" marker-end="url(#n112-fl-apl)"/>
+  <text x="300" y="208" class="t t-s">③ <tspan class="t-mono">POST</tspan> crear ticket</text>
+  <line x1="490" y1="250" x2="292" y2="252" class="ln s-apl ln-d" style="stroke-width:2" marker-end="url(#n112-fl-apl)"/>
+  <text x="310" y="244" class="t t-s">④ número <tspan class="t-mono t-b">INC-24117</tspan></text>
+
+  
+  <line x1="490" y1="296" x2="688" y2="298" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n112-fl-apl)"/>
+  <text x="500" y="288" class="t t-s">⑤ asigna a la cola y avisa</text>
+  <line x1="690" y1="330" x2="492" y2="332" class="ln" style="stroke-width:2" marker-end="url(#n112-fl)"/>
+  <text x="510" y="324" class="t t-s">⑥ reconoce: «lo tomo»</text>
+
+  
+  <rect x="604" y="350" width="172" height="40" rx="6" class="caja"/>
+  <text x="690" y="375" text-anchor="middle" class="t t-s t-m">diagnóstico y reparación</text>
+
+  
+  <line x1="95" y1="414" x2="288" y2="416" class="ln s-red ln-d" style="stroke-width:2" marker-end="url(#n112-fl-red)"/>
+  <text x="104" y="406" class="t t-s">el equipo vuelve</text>
+  <line x1="290" y1="444" x2="488" y2="446" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n112-fl-apl)"/>
+  <text x="300" y="436" class="t t-s">⑦ alarma despejada</text>
+  <rect x="470" y="460" width="40" height="30" rx="4" class="c-apl"/>
+  <text x="402" y="482" text-anchor="end" class="t t-s">⑧ pasa a <tspan class="t-b">resuelto</tspan></text>
+
+  
+  <line x1="690" y1="526" x2="492" y2="528" class="ln" style="stroke-width:2.2" marker-end="url(#n112-fl)"/>
+  <text x="510" y="520" class="t t-s">⑨ confirma, anota la causa y cierra</text>
+
+  
+  <g class="t t-xs t-b">
+    <path d="M820 90v100" class="ln s-red" style="stroke-width:3"/><text x="832" y="136" class="k-red">DETECTAR</text><text x="832" y="152" class="t-m">el NMS, solo</text>
+    <path d="M820 204v58" class="ln s-apl" style="stroke-width:3"/><text x="832" y="230" class="k-apl">REGISTRAR</text><text x="832" y="246" class="t-m">una llamada a la API</text>
+    <path d="M820 280v120" class="ln" style="stroke-width:3"/><text x="832" y="334" class="t-m">ATENDER</text><text x="832" y="350" class="t-m">las personas</text>
+    <path d="M820 420v120" class="ln s-apl" style="stroke-width:3"/><text x="832" y="474" class="k-apl">CERRAR</text><text x="832" y="490" class="t-m">el NMS propone,</text><text x="832" y="506" class="t-m">una persona confirma</text>
+  </g>
+  <text x="480" y="596" text-anchor="middle" class="t t-s t-m">Las flechas rosadas son llamadas entre sistemas; las grises, acciones de una persona. Las punteadas son respuestas.</text>
+</svg></div><figcaption><b>Un ticket automático, de la alarma al cierre.</b> Cuatro participantes arriba: el equipo, el NMS, la mesa de ayuda y el NOC; el tiempo corre hacia abajo. ① El equipo deja de responder o manda un aviso. ② El NMS activa la alarma, la correlaciona y espera unos minutos. ③ El NMS pide el ticket por la API y ④ la mesa le devuelve su número. ⑤ La mesa asigna el ticket a la cola del NOC y avisa al guardia, que ⑥ lo reconoce. ⑦ Cuando la alarma se despeja, el NMS lo informa y ⑧ la mesa pasa el ticket a resuelto. ⑨ El operador confirma el servicio, anota la causa y cierra. A la derecha, las fases: detectar, registrar, atender y cerrar.</figcaption></figure><div class="prose"><p>No toda alarma merece ticket. El martes a las 14:05, la ONT de la casa 1203 manda su <b>último aviso</b> (<i>dying gasp</i>, «último aliento»), el mensaje que alcanza a enviar cuando se queda sin energía. Es un solo cliente, la causa casi seguro está dentro de su casa y el NOC no puede hacer nada. Abrir un ticket del NOC sería ruido. Lo útil es que el evento quede registrado <b>en la ficha del cliente</b>: si llama, el agente verá «último aviso a las 14:05, sin energía» y sabrá qué preguntar. Esa misma tarde el cliente llama: un interruptor de su casa había saltado. El agente abre un ticket individual, el <code>INC-24102</code>, lo resuelve por teléfono y lo cierra con la causa «energía en el domicilio».</p><p>La regla general: <b>el NMS abre tickets por lo que el operador tiene que hacer algo</b>, y deja registrado todo lo demás para que esté a mano cuando alguien pregunte.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región conectó su NMS a la mesa de ayuda con una regla simple: toda alarma crítica abre un ticket. La primera noche de un corte de fibra abrió más de doscientos, uno por cada ONT sin luz, y el turno pasó la madrugada cerrándolos a mano en vez de atender el corte. La regla se cambió por dos: solo la alarma marcada como causa abre ticket, y las demás se agregan como notas al ticket de su causa. Desde entonces, un corte de un puerto PON abre un ticket, no doscientos.</p></div></section>
+<section><h2>El ticket masivo y los tickets de los clientes que llaman</h2><div class="prose"><p>Volvamos a la madrugada del miércoles. El NMS abrió a las 00:16 el ticket <code>INC-24117</code>, «central Sur aislada: caídos los dos enlaces hacia el centro de datos». Es un <b>ticket masivo</b> (<i>major ticket</i> o <i>master ticket</i>, ticket padre): el que representa la causa y del que cuelgan todos los demás.</p><p>Los clientes no saben nada de eso. Llaman, y cada llamada entra por el centro de atención, donde un agente abre un ticket para registrarla: es un <b>ticket hijo</b> (<i>child ticket</i>). La clave es que ese ticket hijo no se investiga por su cuenta: se <b>vincula</b> al padre. Para eso, la pantalla del agente consulta la mesa de ayuda con el dato que identifica dónde está el cliente: su central, su OLT, su puerto PON. Si hay un ticket masivo abierto que cubre esa zona, se lo muestra.</p><p>Lucía, la agente de atención que toma una de esas llamadas, ve en su pantalla un recuadro rojo: «Falla masiva <code>INC-24117</code> en la central Sur, desde las 00:14. Causa probable: corte de fibra. Hora de solución: en evaluación. Próxima actualización: 01:00». No le pide al cliente que reinicie nada. Le dice qué pasó, que todavía no hay hora de solución y que recibirá un aviso cuando vuelva el servicio. Vincula el ticket hijo al padre y cuelga en un minuto.</p></div><figure class="fig fig-esquema" id="11-diagrama-3"><div class="lienzo"><svg viewBox="0 0 960 470" style="min-width:740px" role="img" aria-label="Un corte, un ticket padre. Arriba, el ticket masivo INC-24117 de la central Sur, con su causa, su estado y la hora de la próxima actualización. De él cuelgan los tickets hijos de los clientes que llaman desde la central Sur. A la izquierda, sin ticket padre, cada llamada sería una investigación separada en el NOC. A la derecha, cuando el padre se resuelve, los hijos se resuelven con él y cada cliente recibe un aviso. Abajo, tres llamadas de la misma noche desde las centrales Norte, Este y Oeste que no se vinculan porque su problema es otro.">
+  <defs>
+    <marker id="n113-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n113-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+
+  
+  <rect x="10" y="10" width="200" height="240" rx="12" class="d-inet" style="fill-opacity:.35"/>
+  <text x="24" y="34" class="t t-xs t-b k-inet">SIN TICKET PADRE</text>
+  <g class="t t-s">
+    <rect x="26" y="50" width="76" height="26" rx="5" class="caja"/><text x="64" y="68" text-anchor="middle">llamada</text>
+    <rect x="26" y="84" width="76" height="26" rx="5" class="caja"/><text x="64" y="102" text-anchor="middle">llamada</text>
+    <rect x="26" y="118" width="76" height="26" rx="5" class="caja"/><text x="64" y="136" text-anchor="middle">llamada</text>
+    <text x="64" y="162" text-anchor="middle" class="t-m">… 40</text>
+    <path d="M104 63h40M104 97h40M104 131h40" class="ln s-warm" style="stroke-width:1.6" marker-end="url(#n113-fl)"/>
+    <text x="150" y="80" class="k-warm t-b">40</text>
+    <text x="150" y="96">investi-</text><text x="150" y="110">gaciones</text>
+    <text x="26" y="196" class="t-m">cada agente pide</text>
+    <text x="26" y="212" class="t-m">reiniciar el router;</text>
+    <text x="26" y="228" class="t-m">el NOC lo ve 40 veces</text>
+  </g>
+
+  
+  <rect x="300" y="16" width="360" height="92" rx="12" class="c-apl"/>
+  <text x="480" y="42" text-anchor="middle" class="t t-b"><tspan class="t-mono">INC-24117</tspan> · ticket masivo · P1</text>
+  <text x="480" y="62" text-anchor="middle" class="t t-s">central Sur aislada desde las 00:14 · corte de fibra</text>
+  <text x="480" y="80" text-anchor="middle" class="t t-s">hora de solución: en evaluación · próxima actualización: 01:00</text>
+  <text x="480" y="98" text-anchor="middle" class="t t-s t-b">abierto por el NMS a las 00:16</text>
+
+  
+  <g class="t t-s" text-anchor="middle">
+    <path d="M480 108V140M310 140H650M310 140v20M378 140v20M446 140v20M514 140v20M582 140v20M650 140v20" class="ln s-apl" style="stroke-width:1.6"/>
+    <rect x="276" y="160" width="64" height="44" rx="6" class="caja"/><text x="308" y="178">00:21</text><text x="308" y="194" class="t-m">Sur</text>
+    <rect x="344" y="160" width="64" height="44" rx="6" class="caja"/><text x="376" y="178">00:23</text><text x="376" y="194" class="t-m">Sur</text>
+    <rect x="412" y="160" width="64" height="44" rx="6" class="caja"/><text x="444" y="178">00:24</text><text x="444" y="194" class="t-m">Sur</text>
+    <rect x="480" y="160" width="64" height="44" rx="6" class="caja"/><text x="512" y="178">00:26</text><text x="512" y="194" class="t-m">Sur</text>
+    <rect x="548" y="160" width="64" height="44" rx="6" class="caja"/><text x="580" y="178">00:27</text><text x="580" y="194" class="t-m">Sur</text>
+    <rect x="616" y="160" width="64" height="44" rx="6" class="caja"/><text x="648" y="178">…</text><text x="648" y="194" class="t-m">32 más</text>
+  </g>
+  <text x="480" y="232" text-anchor="middle" class="t t-s">tickets hijos: se registran y se <tspan class="t-b">vinculan</tspan>, no se investigan</text>
+
+  
+  <rect x="750" y="10" width="200" height="240" rx="12" class="d-casa" style="fill-opacity:.35"/>
+  <text x="764" y="34" class="t t-xs t-b k-casa">CIERRE EN CASCADA</text>
+  <g class="t t-s">
+    <rect x="766" y="50" width="168" height="40" rx="6" class="caja"/><text x="850" y="75" text-anchor="middle">padre resuelto 04:10</text>
+    <rect x="766" y="116" width="168" height="40" rx="6" class="caja"/><text x="850" y="141" text-anchor="middle">hijos resueltos juntos</text>
+    <rect x="766" y="182" width="168" height="40" rx="6" class="caja"/><text x="850" y="207" text-anchor="middle">un aviso a cada cliente</text>
+    <path d="M850 90v24M850 156v24" class="ln s-apl" style="stroke-width:1.8" marker-end="url(#n113-fl-apl)"/>
+  </g>
+  <path d="M662 60H748" class="ln s-apl ln-d" style="stroke-width:1.6" marker-end="url(#n113-fl-apl)"/>
+
+  
+  <rect x="10" y="280" width="940" height="170" rx="12" class="d-sis" style="fill-opacity:.3"/>
+  <text x="560" y="312" class="t t-xs t-b k-sis">FUERA DE LA ZONA DEL CORTE: NO SE VINCULAN</text>
+  <g class="t t-s">
+    <rect x="40" y="318" width="300" height="36" rx="7" class="caja"/>
+    <text x="54" y="341"><tspan class="t-b">00:31 · central Norte</tspan> <tspan class="t-m">· el Wi-Fi no llega</tspan></text>
+    <rect x="40" y="362" width="300" height="36" rx="7" class="caja"/>
+    <text x="54" y="385"><tspan class="t-b">00:44 · central Oeste</tspan> <tspan class="t-m">· ONT con luz roja</tspan></text>
+    <rect x="40" y="406" width="300" height="36" rx="7" class="caja"/>
+    <text x="54" y="429"><tspan class="t-b">00:48 · central Este</tspan> <tspan class="t-m">· se soltó un cable</tspan></text>
+    <path d="M342 336C410 336 430 290 470 240M342 380C420 380 450 300 490 240M342 424C430 424 470 300 510 240" class="ln ln-d" style="stroke-width:1.4"/>
+    <text x="446" y="262" class="k-warm t-b" style="font-size:18px">✕</text>
+    <text x="560" y="346">La pantalla compara la ubicación del cliente</text>
+    <text x="560" y="364">(central, OLT, puerto PON) con la zona del</text>
+    <text x="560" y="382">ticket masivo. Estas tres llamadas son de otra</text>
+    <text x="560" y="400">central: van como tickets individuales. Si se</text>
+    <text x="560" y="418">colgaran del padre, nadie las atendería y</text>
+    <text x="560" y="436">recibirían un aviso falso de «servicio restablecido».</text>
+  </g>
+</svg></div><figcaption><b>Un corte, un ticket padre.</b> Arriba, el ticket masivo <code>INC-24117</code> de la central Sur, con su causa, su estado y la hora de la próxima actualización. De él cuelgan los tickets hijos de los clientes que llaman, cada uno con su hora y su central. A la izquierda, lo que pasa sin padre: cada llamada se vuelve una investigación separada que llega al NOC. A la derecha, lo que pasa con padre: cuando el padre se resuelve, los hijos se resuelven con él y cada cliente recibe el aviso. Abajo, tres llamadas de esa noche desde fuera de la central Sur: no se vinculan, porque su problema es otro.</figcaption></figure><div class="prose"><p>El ticket padre resuelve tres cosas a la vez:</p><ul><li><b>El NOC investiga una vez.</b> Cuarenta llamadas son cuarenta registros, pero una sola investigación.</li><li><b>El cierre es en cascada.</b> Cuando el padre se resuelve, la mesa de ayuda resuelve todos sus hijos y dispara el aviso a cada cliente que llamó.</li><li><b>El impacto se mide.</b> La cantidad de hijos dice cuánto dolió la falla. Una caída a medianoche con cuarenta llamadas en media hora es grande; la misma caída sin llamadas quizá afectó a pocos.</li></ul><p>Hay un riesgo: vincular de más. De las cuarenta llamadas de esa media hora, tres venían de otras centrales: una clienta de la central Norte con un problema de Wi-Fi, un cliente de la central Este al que se le había soltado un cable y otro de la central Oeste con la luz roja encendida en su ONT. Si el agente los cuelga del padre «porque hay una falla grande», nadie los atiende y, cuando el padre se cierre, recibirán un aviso de «servicio restablecido» de algo que nunca tuvieron. Por eso la vinculación se hace <b>por zona</b>, no por intuición: la pantalla compara la ubicación del cliente con la zona del ticket masivo.</p><p>La pantalla del agente, la central telefónica que avisa con un mensaje grabado y los demás canales son el tema de <a href="https://aaramirez.github.io/call-center/temario.html" target="_blank" rel="noopener">Cómo funciona un call center</a>; aquí importa lo que ve el NOC.</p></div><div class="lab" id="11-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Ticket padre e hijos</h3></div><p class="hint">Llegan cuarenta llamadas durante el corte del miércoles. Elige cómo trabaja la mesa: sin ticket padre, con padre y vinculación a mano, o con padre y vinculación automática por zona. Mueve el reloj de la noche y mira cuántas investigaciones llegan al NOC, cuánto tiempo gastan los agentes y qué ve Lucía en su pantalla cuando eliges una llamada. Fíjate en las tres llamadas que no son del corte.</p><style>
+[id="11-lab-1"] .n11a-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+[id="11-lab-1"] .n11a-grid button{padding:6px 0;font:600 .72rem var(--f-mono);border-radius:6px;min-width:0}
+[id="11-lab-1"] .n11a-grid button:disabled{opacity:.25;cursor:default}
+[id="11-lab-1"] .n11a-grid button.vin{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+[id="11-lab-1"] .n11a-grid button.ind{background:var(--good-soft);border-color:var(--good);color:var(--ink)}
+[id="11-lab-1"] .n11a-grid button.dup{background:var(--warm-soft);border-color:var(--warm);color:var(--ink)}
+[id="11-lab-1"] .n11a-grid button.mal{background:var(--warm);border-color:var(--warm);color:var(--card)}
+[id="11-lab-1"] .n11a-grid button.sel{outline:3px solid var(--ink);outline-offset:1px}
+[id="11-lab-1"] .n11a-pant{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--card);display:grid;gap:4px;font-size:.92rem}
+[id="11-lab-1"] .n11a-pant b.t{font:700 .72rem var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+[id="11-lab-1"] .n11a-alerta{border-left:4px solid var(--warm);background:var(--warm-soft);padding:6px 10px;border-radius:0 6px 6px 0}
+[id="11-lab-1"] .n11a-ok{border-left:4px solid var(--good);background:var(--good-soft);padding:6px 10px;border-radius:0 6px 6px 0}
+[id="11-lab-1"] .n11a-gris{border-left:4px solid var(--line);background:var(--paper);padding:6px 10px;border-radius:0 6px 6px 0}
+[id="11-lab-1"] svg{width:100%;height:auto;display:block;font-family:var(--f-display)}
+[id="11-lab-1"] svg .tx{fill:var(--ink);font-size:12px}
+[id="11-lab-1"] svg .tm{fill:var(--muted);font-size:11px}
+</style>
+<div class="btns" role="group" aria-label="Cómo trabaja la mesa de ayuda">
+  <button type="button" id="n11a-m0" aria-pressed="false">Sin ticket padre</button>
+  <button type="button" id="n11a-m1" aria-pressed="false">Padre, vínculo a mano</button>
+  <button type="button" id="n11a-m2" aria-pressed="true">Padre, vínculo por zona</button>
+</div>
+<div class="ctls">
+  <label class="ctl">Reloj de la noche <output id="n11a-hv">00:50</output><input type="range" id="n11a-h" min="16" max="50" step="1" value="50" aria-label="Hora de la noche, de 00:16 a 00:50"></label>
+</div>
+<div class="legend"><span><i style="background:var(--accent)"></i>vinculada al padre</span><span><i style="background:var(--good)"></i>ticket individual correcto</span><span><i style="background:var(--warm-soft);border:1px solid var(--warm)"></i>investigación repetida</span><span><i style="background:var(--warm)"></i>mal vinculada</span></div>
+<div class="n11a-grid" id="n11a-grid" aria-label="Las cuarenta llamadas de la noche; elige una para ver la pantalla de Lucía"></div>
+<div class="n11a-pant" id="n11a-pant" aria-live="polite"></div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n11a-svg" viewBox="0 0 600 120" style="min-width:460px" role="img" aria-label="Barras: investigaciones que llegan al NOC y minutos de agente en el modo elegido comparados con los otros dos"></svg></div>
+<div class="readout texto" id="n11a-out" aria-live="polite"></div>
+<p class="hint">Los tiempos por llamada son de ejemplo: unos 8 minutos cuando el agente no sabe de la falla (pide reiniciar, prueba y abre un caso) y unos 2 minutos cuando la pantalla le muestra el ticket masivo.</p></div></section>
+<section><h2>Estados, prioridades y plazos</h2><div class="prose"><p>Un ticket no está «abierto» o «cerrado» sin más: pasa por estados, y cada estado dice quién tiene que mover la pelota. Los nombres cambian entre herramientas, pero casi todas usan estos:</p><div class="tbl"><table><thead><tr><th>Estado</th><th>Qué significa</th><th>Quién tiene la pelota</th></tr></thead><tbody><tr><td>Nuevo</td><td>Recién creado, nadie lo tomó</td><td>La cola del NOC</td></tr><tr><td>Asignado</td><td>Tiene un responsable</td><td>Esa persona</td></tr><tr><td>En curso</td><td>Alguien está trabajando en él</td><td>Esa persona</td></tr><tr><td>En espera</td><td>Falta algo que no depende del NOC: el cliente, un proveedor, la empresa eléctrica</td><td>Un tercero</td></tr><tr><td>Resuelto</td><td>El servicio volvió</td><td>El que confirma</td></tr><tr><td>Cerrado</td><td>Confirmado, con causa anotada; ya no se toca</td><td>Nadie</td></tr></tbody></table></div></div><figure class="fig fig-flujo" id="11-diagrama-4"><div class="lienzo"><svg viewBox="0 0 960 420" style="min-width:740px" role="img" aria-label="El ciclo de vida de un ticket. Cinco estados en fila: nuevo, asignado, en curso, resuelto y cerrado. Del estado en curso cuelga en espera, que vuelve a en curso cuando el tercero responde. Sobre cada flecha, quién la mueve: la mesa al asignar, el técnico al empezar, el NMS cuando la alarma se despeja y el operador al confirmar. Una flecha punteada vuelve de resuelto a en curso cuando el cliente dice que sigue sin servicio. Abajo, el reloj del plazo corre durante los estados del NOC y se detiene mientras el ticket está en espera.">
+  <defs>
+    <marker id="n114-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n114-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n114-fl-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+  </defs>
+
+  
+  <g class="t t-b" text-anchor="middle">
+    <rect x="20" y="90" width="140" height="56" rx="28" class="caja"/><text x="90" y="123">Nuevo</text>
+    <rect x="215" y="90" width="140" height="56" rx="28" class="caja"/><text x="285" y="123">Asignado</text>
+    <rect x="410" y="90" width="140" height="56" rx="28" class="c-apl"/><text x="480" y="123">En curso</text>
+    <rect x="605" y="90" width="140" height="56" rx="28" class="caja"/><text x="675" y="123">Resuelto</text>
+    <rect x="800" y="90" width="140" height="56" rx="28" class="c-enl"/><text x="870" y="123">Cerrado</text>
+    <rect x="410" y="220" width="140" height="56" rx="28" class="d-inet"/><text x="480" y="253">En espera</text>
+  </g>
+  <g class="t t-s" text-anchor="middle">
+    <path d="M160 118H213M355 118H408M550 118H603M745 118H798" class="ln s-apl" style="stroke-width:2" marker-end="url(#n114-fl-apl)"/>
+    <text x="187" y="80">la mesa</text><text x="187" y="66" class="t-m">asigna</text>
+    <text x="382" y="80">el técnico</text><text x="382" y="66" class="t-m">empieza</text>
+    <text x="577" y="80">el NMS</text><text x="577" y="66" class="t-m">despeja</text>
+    <text x="772" y="80">el operador</text><text x="772" y="66" class="t-m">confirma</text>
+    <path d="M462 146V218" class="ln" style="stroke-width:1.8" marker-end="url(#n114-fl)"/>
+    <path d="M498 218V148" class="ln" style="stroke-width:1.8" marker-end="url(#n114-fl)"/>
+    <text x="452" y="186" text-anchor="end">falta un tercero</text>
+    <text x="508" y="186" text-anchor="start">el tercero responde</text>
+    <path d="M675 90C675 30 520 30 498 88" class="ln ln-d s-warm" style="stroke-width:1.8" marker-end="url(#n114-fl-w)"/>
+    <text x="600" y="30" class="k-warm">se reabre: «sigo sin servicio»</text>
+  </g>
+  <text x="600" y="250" class="t t-s t-m">cliente, proveedor, empresa eléctrica:</text>
+  <text x="600" y="266" class="t t-s t-m">cada pausa lleva su motivo</text>
+
+  
+  <text x="20" y="320" class="t t-xs t-b t-m">EL RELOJ DEL PLAZO</text>
+  <rect x="20" y="334" width="400" height="26" rx="4" class="c-enl"/>
+  <rect x="420" y="334" width="200" height="26" class="d-inet"/>
+  <rect x="620" y="334" width="140" height="26" rx="4" class="c-enl"/>
+  <g class="t t-s" text-anchor="middle">
+    <text x="220" y="352">corre: nuevo, asignado, en curso</text>
+    <text x="520" y="352">detenido: en espera</text>
+    <text x="690" y="352">corre de nuevo</text>
+  </g>
+  <line x1="760" y1="326" x2="760" y2="370" class="ln" style="stroke-width:2"/>
+  <text x="768" y="352" class="t t-s">resuelto: el reloj para</text>
+  <text x="20" y="394" class="t t-s t-m">El plazo se cuenta en tiempo de reloj, no en horas de oficina, salvo que el contrato diga otra cosa.</text>
+</svg></div><figcaption><b>El ciclo de vida de un ticket.</b> Seis estados en fila, de nuevo a cerrado, unidos por flechas: nuevo, asignado, en curso, resuelto y cerrado, con «en espera» colgando de «en curso» y volviendo a él. Sobre cada flecha, quién la mueve: la mesa al asignar, el técnico al empezar, el NMS cuando la alarma se despeja, el operador al confirmar. Una flecha punteada vuelve de «resuelto» a «en curso»: el ticket se reabre si el cliente dice que sigue sin servicio. Debajo, una barra con el reloj del plazo: corre en verde en los estados del NOC y se detiene, en gris, mientras el ticket está en espera.</figcaption></figure><div class="prose"><p>La <b>prioridad</b> dice qué se atiende primero. No se elige a ojo: se calcula con dos preguntas. <b>Impacto</b> (<i>impact</i>): ¿a cuántos clientes o servicios afecta? <b>Urgencia</b> (<i>urgency</i>): ¿qué tan rápido empeora, o qué tan crítico es lo afectado? La combinación da la prioridad, de P1 (la más alta) a P4. Un ejemplo de tabla, con plazos internos de un operador inventado:</p><div class="tbl"><table><thead><tr><th>Prioridad</th><th>Ejemplo de la semana</th><th>Respuesta</th><th>Restablecer</th></tr></thead><tbody><tr><td>P1</td><td>La central Sur aislada (miércoles)</td><td>15 min</td><td>4 h</td></tr><tr><td>P2</td><td>Un barrio sin energía, 340 ONT (viernes)</td><td>30 min</td><td>8 h</td></tr><tr><td>P3</td><td>Un enlace al 96 % (lunes)</td><td>2 h</td><td>24 h</td></tr><tr><td>P4</td><td>Un cliente sin servicio por su propia luz (martes)</td><td>8 h</td><td>72 h</td></tr></tbody></table></div><p>Esos plazos son el <b>acuerdo de nivel operativo</b> interno: lo que el NOC se compromete a cumplir. Un cliente empresa puede tener además un <b>SLA</b> (<i>Service Level Agreement</i>, acuerdo de nivel de servicio) por contrato. La Farmacia Las Acacias, por ejemplo, tiene reparación en 8 horas: si llama el jueves porque navega lento, su ticket hereda ese plazo aunque la tabla diga 24 horas para un P3. Manda el plazo más corto. El cálculo de la disponibilidad contractual y las penalidades es del OSS, en el capítulo <a href="https://aaramirez.github.io/oss/10-gestion-de-servicio.html" target="_blank" rel="noopener">Gestión de servicio</a> de su curso.</p><p>El reloj del plazo tiene una regla que genera muchas discusiones: <b>se detiene mientras el ticket está en espera de un tercero</b>. El viernes a las 19:30 se corta la luz en un barrio de la central Lago y 340 ONT de la <code>OLT-LAGO-2</code>, repartidas en 12 puertos PON, mandan su último aviso a la vez. El NOC abre el <code>INC-24166</code>, confirma con la empresa eléctrica que se quemó un transformador y pasa el ticket a «en espera». La luz vuelve a las 04:10 del sábado: más de ocho horas después. Si el reloj no se detuviera, el ticket vencería un plazo que el NOC no podía cumplir. Pero si se detiene sin control, cualquier ticket incómodo termina «en espera». Por eso cada pausa lleva su motivo y queda registrada.</p></div><div class="lab" id="11-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Reloj del plazo</h3></div><p class="hint">Cinco tickets de la semana, cada uno con su prioridad y su historia. Cambia la prioridad de cada uno, decide si el reloj se detiene en espera y mueve la demora del turno: el tiempo que tarda el NOC en tomar un ticket una noche cargada. Mira qué tickets vencen su plazo y por cuánto.</p><style>
+[id="11-lab-2"] .n11b-tbl{display:grid;gap:6px}
+[id="11-lab-2"] .n11b-fila{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+[id="11-lab-2"] .n11b-fila b{font:600 .85rem var(--f-mono)}
+[id="11-lab-2"] .n11b-fila small{display:block;color:var(--muted);font-size:.84rem}
+[id="11-lab-2"] .n11b-chk{display:flex;gap:8px;align-items:center;font:500 .88rem var(--f-display)}
+[id="11-lab-2"] svg{width:100%;height:auto;display:block;font-family:var(--f-display)}
+[id="11-lab-2"] svg .tx{fill:var(--ink);font-size:12px}
+[id="11-lab-2"] svg .tm{fill:var(--muted);font-size:11px}
+[id="11-lab-2"] svg .ok{fill:var(--good)}
+[id="11-lab-2"] svg .mal{fill:var(--warm)}
+[id="11-lab-2"] svg .esp{fill:var(--grid)}
+[id="11-lab-2"] svg .lim{stroke:var(--ink);stroke-width:2;stroke-dasharray:4 3}
+</style>
+<div class="n11b-tbl" id="n11b-tbl"></div>
+<div class="ctls">
+  <label class="ctl">Demora del turno en tomar cada ticket <output id="n11b-dv">10 min</output><input type="range" id="n11b-d" min="0" max="120" step="5" value="10" aria-label="Demora del turno en tomar cada ticket, en minutos"></label>
+</div>
+<label class="n11b-chk"><input type="checkbox" id="n11b-p" checked> Detener el reloj mientras el ticket está en espera de un tercero</label>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n11b-svg" viewBox="0 0 640 250" style="min-width:500px" role="img" aria-label="Barras del tiempo consumido por cada ticket frente a su plazo"></svg></div>
+<div class="readout texto" id="n11b-out" aria-live="polite"></div>
+<p class="hint">Plazos internos de ejemplo. Respuesta: P1 15 min, P2 30 min, P3 2 h, P4 8 h. Restablecer: P1 4 h, P2 8 h, P3 24 h, P4 72 h. Si el cliente tiene contrato, manda el plazo más corto.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Lee tickets reales de un servicio público</h3></div><p>Muchas empresas publican sus incidentes en una <b>página de estado</b> (<i>status page</i>), y esas páginas tienen una API que entrega los mismos datos en <b>JSON</b> (<i>JavaScript Object Notation</i>, notación de objetos de JavaScript), un formato de texto con campos con nombre. Vas a leer los últimos incidentes de GitHub como si fueran tickets: solo lees, no cambias nada. En macOS y Linux necesitas Python 3, que casi siempre viene instalado.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>(Invoke-RestMethod https://www.githubstatus.com/api/v2/incidents.json).incidents | Select-Object -First 8 impact,status,created_at,resolved_at,name | Format-Table</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>(Invoke-RestMethod https://www.githubstatus.com/api/v2/incidents.json).incidents[0].incident_updates | Select-Object status,created_at,body | Format-List</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>curl -s https://www.githubstatus.com/api/v2/incidents.json | python3 -c "import sys,json;[print(i['impact'],i['status'],i['created_at'],i['resolved_at'],i['name']) for i in json.load(sys.stdin)['incidents'][:8]]"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl -s https://www.githubstatus.com/api/v2/incidents.json | python3 -c "import sys,json;[print(u['status'],u['created_at'],u['body'][:90]) for u in json.load(sys.stdin)['incidents'][0]['incident_updates']]"</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>El primer comando lista los últimos ocho incidentes: su impacto, su estado, cuándo se abrieron y cuándo se resolvieron. Calcula a ojo cuánto duró cada uno.</span></li><li><span>El segundo muestra la historia del más reciente: cada actualización con su estado y su hora, de la última a la primera.</span></li><li><span>Compara el impacto (<code>none</code>, <code>minor</code>, <code>major</code>, <code>critical</code>) con la duración: ¿los críticos duran más o menos que los menores?</span></li></ol><p><b>Qué observar:</b> cada incidente es un ticket: tiene número, impacto (su prioridad), estados con nombre (<code>investigating</code>, <code>identified</code>, <code>monitoring</code>, <code>resolved</code>) y una hora para cada cambio de estado. Con <code>created_at</code> y <code>resolved_at</code> ya puedes calcular cuánto tardó en resolverse, que es el indicador del capítulo 12. Los incidentes cambian todos los días, así que tu lista será distinta de la de otra persona. Lo que no vas a ver es la parte interna: a quién se asignó y qué ticket de problema se abrió después. Eso queda en la mesa de ayuda.</p></div></section>
+<section><h2>Diagnosticar y escalar a campo</h2><div class="prose"><p>Con el ticket asignado, empieza el diagnóstico. El operador del NOC junta pruebas sin moverse de su silla: las alarmas del equipo y de sus vecinos en la topología (capítulo 2), las gráficas de tráfico y de potencia óptica (capítulo 9), los registros del equipo (capítulo 4) y, si hace falta, pruebas a distancia como un ping desde el router del core o una lectura de la OLT. Todo lo que encuentra va al ticket como nota, con su hora. Una nota buena dice qué se miró, qué se vio y qué se descarta: «ping desde <code>CORE-1</code> y <code>CORE-2</code> hacia <code>AGR-SUR-1</code>: sin respuesta por las dos rutas. Descartado un problema de un solo enlace».</p><p>Cuando el NOC no alcanza, <b>escala</b> (<i>escalation</i>). Hay dos direcciones:</p><ul><li><b>Escalamiento funcional</b>: el ticket pasa a quien sabe más de ese tema. Del operador al ingeniero de guardia (Rodrigo, en el curso), de él al especialista de transmisión o al fabricante del equipo.</li><li><b>Escalamiento jerárquico</b>: se avisa a una jefatura porque el incidente es grande o lleva demasiado tiempo. Beatriz, la jefa de turno, recibe ese aviso en los incidentes mayores.</li></ul><p>Cuando la causa está en la calle, hace falta una persona en el lugar: una fibra cortada, una caja abierta, una batería agotada en un gabinete. Ahí el ticket del NOC pide una <b>orden de trabajo</b> (<i>work order</i>): el pedido formal para que una cuadrilla vaya, con la dirección, lo que se sabe y lo que hay que llevar. La orden no la maneja el NOC: la crea y la sigue el OSS, que agenda, despacha y recibe el cierre del técnico. El NOC solo necesita dos cosas de ella: que el número de la orden quede en el ticket y que el ticket se entere cuando la orden se cierra. Los detalles del despacho están en el capítulo <a href="https://aaramirez.github.io/oss/09-fuerza-de-campo.html" target="_blank" rel="noopener">Fuerza de campo</a> del curso OSS y en <a href="https://aaramirez.github.io/gestion-de-servicio-en-campo/temario.html" target="_blank" rel="noopener">Gestión de servicio en campo</a>.</p></div><figure class="fig fig-flujo" id="11-diagrama-5"><div class="lienzo"><svg viewBox="0 0 960 560" style="min-width:760px" role="img" aria-label="Escalar a campo. Participantes: el NOC, la mesa de ayuda, el OSS, la cuadrilla y el NMS. Uno, el NOC concluye que la causa está en la calle y lo anota en el ticket. Dos, la mesa pide una orden de trabajo al OSS con la ubicación. Tres, el OSS devuelve el número de la orden, que queda en el ticket. Cuatro, el OSS despacha la cuadrilla. Cinco, la cuadrilla repara y cierra la orden. Seis, el NMS ve que los enlaces suben y despeja las alarmas. Siete, el OSS avisa a la mesa que la orden se cerró. Ocho, el NOC confirma el servicio y pasa el ticket a resuelto. A la derecha, las fases diagnosticar, pedir, reparar y confirmar.">
+  <defs>
+    <marker id="n115-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n115-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n115-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+  </defs>
+
+  <g class="t t-b" text-anchor="middle">
+    <rect x="10" y="14" width="126" height="50" rx="10" class="caja"/><text x="73" y="44">NOC</text>
+    <rect x="164" y="14" width="126" height="50" rx="10" class="c-apl"/><text x="227" y="44">Mesa de ayuda</text>
+    <rect x="318" y="14" width="126" height="50" rx="10" class="d-sis"/><text x="381" y="44">OSS</text>
+    <rect x="472" y="14" width="126" height="50" rx="10" class="caja"/><text x="535" y="44">Cuadrilla</text>
+    <rect x="626" y="14" width="126" height="50" rx="10" class="c-red"/><text x="689" y="44">NMS</text>
+  </g>
+  <g>
+    <line x1="73" y1="64" x2="73" y2="520" class="vida"/>
+    <line x1="227" y1="64" x2="227" y2="520" class="vida"/>
+    <line x1="381" y1="64" x2="381" y2="520" class="vida"/>
+    <line x1="535" y1="64" x2="535" y2="520" class="vida"/>
+    <line x1="689" y1="64" x2="689" y2="520" class="vida"/>
+  </g>
+
+  <g class="t t-s">
+    <line x1="73" y1="104" x2="225" y2="106" class="ln" style="stroke-width:2" marker-end="url(#n115-fl)"/>
+    <text x="80" y="96">① causa en la calle</text>
+    <line x1="227" y1="152" x2="379" y2="154" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n115-fl-apl)"/>
+    <text x="234" y="144">② pide orden de trabajo</text>
+    <text x="234" y="170" class="t-m">con ubicación y lo que se sabe</text>
+    <line x1="381" y1="200" x2="229" y2="202" class="ln s-apl ln-d" style="stroke-width:2" marker-end="url(#n115-fl-apl)"/>
+    <text x="240" y="194">③ número de la orden</text>
+    <line x1="381" y1="248" x2="533" y2="250" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n115-fl-apl)"/>
+    <text x="390" y="240">④ despacha</text>
+    <rect x="515" y="268" width="40" height="70" rx="4" class="caja"/>
+    <text x="565" y="300">⑤ repara y cierra la</text>
+    <text x="565" y="316">orden con fotos y medidas</text>
+    <line x1="535" y1="362" x2="383" y2="364" class="ln s-apl ln-d" style="stroke-width:2" marker-end="url(#n115-fl-apl)"/>
+    <text x="400" y="356">orden cerrada</text>
+    <rect x="669" y="372" width="40" height="34" rx="4" class="c-red"/>
+    <text x="604" y="394" text-anchor="end">⑥ los enlaces suben,</text>
+    <text x="604" y="410" text-anchor="end">alarmas despejadas</text>
+    <line x1="381" y1="430" x2="229" y2="432" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n115-fl-apl)"/>
+    <text x="240" y="424">⑦ avisa: orden cerrada</text>
+    <line x1="73" y1="480" x2="225" y2="482" class="ln" style="stroke-width:2" marker-end="url(#n115-fl)"/>
+    <text x="80" y="472">⑧ confirma y resuelve</text>
+  </g>
+
+  <g class="t t-xs t-b">
+    <path d="M790 90v30" class="ln" style="stroke-width:3"/><text x="802" y="104" class="t-m">DIAGNOSTICAR</text><text x="802" y="118" class="t-m">el NOC</text>
+    <path d="M790 140v76" class="ln s-apl" style="stroke-width:3"/><text x="802" y="176" class="k-apl">PEDIR</text><text x="802" y="190" class="t-m">la orden es del OSS</text>
+    <path d="M790 234v136" class="ln" style="stroke-width:3"/><text x="802" y="300" class="t-m">REPARAR</text><text x="802" y="314" class="t-m">en el lugar</text>
+    <path d="M790 386v108" class="ln s-red" style="stroke-width:3"/><text x="802" y="436" class="k-red">CONFIRMAR</text><text x="802" y="450" class="t-m">con datos de la red</text>
+  </g>
+  <text x="480" y="548" text-anchor="middle" class="t t-s t-m">El ticket del NOC y la orden de trabajo son dos registros distintos, unidos por su número.</text>
+</svg></div><figcaption><b>Escalar a campo.</b> Cinco participantes: el NOC, la mesa de ayuda, el OSS, la cuadrilla y el NMS; el tiempo corre hacia abajo. ① El NOC concluye que la causa está en la calle y lo anota en el ticket. ② La mesa de ayuda pide una orden de trabajo al OSS con la ubicación y lo que se sabe. ③ El OSS devuelve el número de la orden, que queda en el ticket. ④ El OSS despacha la cuadrilla. ⑤ La cuadrilla repara y cierra la orden con fotos y mediciones. ⑥ El NMS ve que los enlaces suben y despeja las alarmas. ⑦ El OSS avisa a la mesa que la orden se cerró, y ⑧ el NOC confirma el servicio y pasa el ticket a resuelto. A la derecha, las fases: diagnosticar, pedir, reparar y confirmar.</figcaption></figure><div class="prose"><p>Un detalle que ahorra horas: <b>la orden debe llevar lo que el NOC ya sabe</b>. En la madrugada del miércoles, Rodrigo pidió una medición con <b>OTDR</b> (<i>Optical Time-Domain Reflectometer</i>, reflectómetro óptico en el dominio del tiempo) desde la central Sur, que ubicó el corte del cable a 4,8 km. Esa distancia, puesta en el mapa de la ruta, apuntaba a una obra vial. La cuadrilla no tuvo que buscar: fue directo.</p></div></section>
+<section><h2>Cerrar con causa raíz</h2><div class="prose"><p>Cerrar un ticket no es apretar un botón. Un cierre bien hecho tiene cuatro partes:</p><ol class="steps"><li><span><b>Confirmación del servicio</b>: no basta con que la alarma se despeje. El operador mira que las sesiones de los clientes volvieron en el BNG y que el tráfico recuperó su nivel normal. En un ticket individual, se confirma con el cliente.</span></li><li><span><b>Código de causa</b> (<i>cause code</i>): una categoría elegida de una lista fija, como «corte de fibra por terceros», «falla de energía comercial», «falla de hardware», «configuración» o «sin falla encontrada». La lista fija permite contar después.</span></li><li><span><b>Descripción de la solución</b>: qué se hizo, en lenguaje que otro entienda dentro de seis meses.</span></li><li><span><b>Vínculos</b>: al ticket padre o a los hijos, a la orden de trabajo, al problema si se abrió uno, al cambio si hizo falta.</span></li></ol><p>El código de causa parece un trámite, pero es la materia prima de la gestión de problemas. Si en un trimestre los cortes de fibra por terceros suman el 40 % de los minutos sin servicio, hay una conversación que tener con las obras viales de la ciudad. Si «sin falla encontrada» crece, quizá el diagnóstico está fallando. Y si nadie elige bien el código, esas preguntas no tienen respuesta.</p><p>El ticket <code>INC-24117</code> se cerró a las 04:10 con causa «corte de fibra por terceros» y una nota: «los dos enlaces hacia el centro de datos van por el mismo cable». Esa nota abrió el problema <code>PRB-0412</code>. El incidente terminó esa madrugada; el problema sigue abierto hasta que la central Sur tenga dos caminos que no puedan cortarse con un mismo golpe. El capítulo 12 cuenta la noche completa y la reunión donde se decidió eso.</p></div><div class="ml"><b>En la práctica</b><p>Si trabajas en atención, antes de abrir un ticket mira si el cliente está dentro de una falla masiva y vincúlalo: te ahorra la conversación del reinicio y le asegura el aviso cuando vuelva el servicio. Si trabajas en el NOC, escribe notas que otro pueda seguir a las tres de la mañana y elige el código de causa con cuidado. Si trabajas en gerencia o en finanzas, pide los tickets agrupados por código de causa: dicen dónde se pierden las horas sin servicio y qué problema conviene atacar primero.</p></div></section>
+<section><h2>Herramientas como ejemplos: GLPI, Jira Service Management y osTicket</h2><div class="prose"><p>Las mesas de ayuda del mercado hacen todo lo de este capítulo con nombres distintos. Tres ejemplos públicos muestran el abanico:</p><ul><li><b>GLPI</b> es de código abierto y combina tickets con inventario de equipos. Tiene tickets padre e hijo, plazos por prioridad con pausa en espera y una API REST.</li><li><b>Jira Service Management</b>, de Atlassian, es comercial y está en la nube o en servidores propios. Ordena los tickets por tipo (incidente, problema, cambio) y tiene vínculos entre ellos, reglas de automatización y plazos con pausas configurables.</li><li><b>osTicket</b> es de código abierto y más simple: tickets, colas, plazos y respuestas por correo. Sirve como punto de partida para equipos chicos.</li></ul><p>Hay otras plataformas grandes, como ServiceNow o BMC Helix, más usadas en empresas de gran tamaño. En telecomunicaciones existe además una forma estándar de que los sistemas se pasen tickets: la API <b>TMF621</b> del TM Forum, la asociación de la industria que define las interfaces del OSS. Un NMS, un OSS y una mesa de ayuda que la hablan pueden intercambiar tickets sin integraciones hechas a medida.</p><p>¿Cómo se conecta el NMS con ellas? Casi todos los NMS del mercado traen integraciones listas o permiten armarlas: Zabbix, por ejemplo, publica integraciones con Jira y con GLPI que abren el ticket cuando se activa una alarma y lo actualizan cuando se despeja. El capítulo 13 cuenta cómo se integran por APIs.</p><p>Elegir la herramienta importa menos que tres decisiones que valen para todas: <b>qué alarmas abren ticket</b> (solo las causas), <b>cómo se vinculan las llamadas</b> (por zona, no a ojo) y <b>qué códigos de causa se usan</b> (pocos, claros y obligatorios al cerrar).</p><p>Lo que te llevas de este capítulo cabe en una frase: <b>un corte, un ticket padre: los clientes se suman a la causa en vez de crear cuarenta investigaciones.</b> El ticket es la memoria del NOC: dice quién se ocupa, con qué plazo y cómo terminó, y bien agrupado convierte una noche de cuarenta llamadas en una sola investigación con cuarenta avisos al final.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué diferencia hay entre un incidente y un problema?</summary><p>El incidente es una interrupción que hay que restablecer cuanto antes; el problema es la causa de fondo de uno o varios incidentes, que se investiga para que no se repitan.</p></details><details><summary>El enlace de la <code>OLT-NORTE-3</code> se satura todas las noches. ¿Qué tickets corresponden y en qué orden?</summary><p>Un incidente cada noche (se mitiga), un problema que los junta y busca la causa (la OLT creció y su enlace no), y un cambio planificado que la resuelve (el segundo enlace de subida).</p></details><details><summary>¿Por qué el NMS espera unos minutos antes de abrir un ticket automático, y por qué solo lo abre para las causas?</summary><p>Para no abrir tickets por alarmas que se despejan solas, y para que un corte no abra un ticket por cada síntoma: los síntomas se agregan como notas al ticket de la causa.</p></details><details><summary>¿Qué pasa con los tickets hijos cuando el ticket padre se resuelve?</summary><p>Se resuelven en cascada y cada cliente que llamó recibe el aviso de que el servicio volvió.</p></details><details><summary>Una clienta de la central Norte llama con un problema de Wi-Fi durante el corte de la central Sur. ¿Se vincula al ticket masivo?</summary><p>No: está fuera de la zona del ticket masivo. Su ticket se atiende por separado; si se vinculara, nadie la atendería y recibiría un aviso falso de restablecimiento.</p></details><details><summary>¿Por qué el reloj del plazo se detiene en espera, y por qué esa pausa debe llevar motivo?</summary><p>Porque el NOC no puede cumplir un plazo que depende de un tercero, como la empresa eléctrica; el motivo evita que cualquier ticket incómodo quede en pausa para no vencer.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué cambió entre ITIL v3 e ITIL 4, y por qué la gestión de cambios pasó a llamarse «habilitación de cambios»?<small>Pista: busca «ITIL 4 change enablement».</small></li><li>¿Qué es una CMDB y cómo ayuda a saber qué servicios dependen de un equipo cuando se abre un ticket?<small>Pista: busca «configuration management database ITIL».</small></li><li>¿Qué es una matriz RACI y para qué sirve al definir quién hace qué en un proceso de tickets?</li><li>¿Qué es un webhook y en qué se diferencia de consultar una API cada cierto tiempo?<small>Pista: busca «webhook vs polling».</small></li><li>¿Qué campos define la API TMF621 del TM Forum para un ticket, y cuáles se parecen a los de este capítulo?<small>Pista: busca «TMF621 Trouble Ticket Management API».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://aaramirez.github.io/telco/31-el-noc.html" target="_blank" rel="noopener">El NOC: monitoreo, alarmas e incidentes, capítulo 31 de Cómo funciona un telco <small>lectura</small></a><a class="vid" href="https://aaramirez.github.io/telco/45-cuando-se-corta-la-fibra.html" target="_blank" rel="noopener">Cuando se corta la fibra, capítulo 45 de Cómo funciona un telco <small>lectura</small></a><a class="vid" href="https://aaramirez.github.io/oss/10-gestion-de-servicio.html" target="_blank" rel="noopener">Gestión de servicio, capítulo 10 del curso OSS <small>lectura</small></a><a class="vid" href="https://glpi-user-documentation.readthedocs.io/" target="_blank" rel="noopener">Documentación de usuario de GLPI (inglés) <small>referencia</small></a><a class="vid" href="https://docs.osticket.com/en/latest/" target="_blank" rel="noopener">Documentación de osTicket (inglés) <small>referencia</small></a><a class="vid" href="https://www.zabbix.com/integrations/jira" target="_blank" rel="noopener">Integración de Zabbix con Jira (inglés) <small>herramienta</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const FUERA={15:{c:'Norte',m:'el Wi-Fi no llega al cuarto'},32:{c:'Oeste',m:'la ONT tiene la luz roja'},38:{c:'Este',m:'se soltó un cable'}};
+  const ZONAS=['Los Pinos · OLT-SUR-1','Los Pinos · OLT-SUR-2','OLT-SUR-3','OLT-SUR-4','OLT-SUR-5','OLT-SUR-6'];
+  const MOT=['sin Internet','se cortó la película','la luz de la ONT está verde pero no navega','el teléfono no da tono','sin Internet desde hace un rato'];
+  const L=[];
+  for(let i=0;i<40;i++){const min=20+Math.floor(i*30/40);const f=FUERA[i];
+    L.push({i,min,h:'00:'+String(min).padStart(2,'0'),sur:!f,donde:f?'central '+f.c:'central Sur · '+ZONAS[i%6],mot:f?f.m:MOT[i%5]});}
+  let modo=2, sel=null;
+  // estado de cada llamada según el modo
+  function estado(c,m){
+    if(m===0) return c.sur?'dup':'ind';
+    if(m===1){ if(!c.sur) return c.i===15?'mal':'ind'; return (c.i%5===4)?'dup':'vin'; }
+    return c.sur?'vin':'ind';
+  }
+  function cuentas(m,hora){
+    const ll=L.filter(c=>c.min<=hora);
+    let inv=0,min=0,mal=0,avisos=0;const haypadre=m>0&&hora>=16;
+    ll.forEach(c=>{const e=estado(c,m);
+      if(e==='dup'||e==='ind'){inv++;min+=8;}else{min+=2;}
+      if(e==='mal')mal++;
+      if(e==='vin'||e==='mal')avisos++;});
+    if(haypadre)inv+=1;
+    return {n:ll.length,inv,min,mal,avisos};
+  }
+  function pantalla(c){
+    if(!c){$('#n11a-pant').innerHTML='<b class="t">Pantalla de Lucía</b><span class="n11a-gris">Elige una llamada de la grilla para ver qué muestra la pantalla de la agente.</span>';return;}
+    const e=estado(c,modo);let h='<b class="t">Pantalla de Lucía · llamada de las '+c.h+'</b><span>Cliente de la '+c.donde+': «'+c.mot+'».</span>';
+    if(modo===0){
+      h+=c.sur?'<span class="n11a-gris">Sin fallas conocidas en la zona. Guion: pedir que reinicie el router; si sigue, abrir un ticket para el NOC.</span><span class="warn" style="color:var(--warm)">El NOC ya sabe del corte, pero esta llamada abre otra investigación y el cliente reinicia un router que no tiene la culpa.</span>'
+             :'<span class="n11a-ok">Sin fallas masivas en su zona. Atender el caso individual.</span>';
+    }else if(e==='vin'){
+      h+='<span class="n11a-alerta"><b>Falla masiva INC-24117</b> en la central Sur desde las 00:14. Causa probable: corte de fibra. Hora de solución: en evaluación. Próxima actualización: 01:00.</span><span>Lucía explica, no pide reiniciar nada, vincula el ticket hijo y promete el aviso cuando vuelva el servicio.'+(modo===2?' La pantalla propuso el vínculo sola, porque la OLT del cliente está en la zona del ticket.':'')+'</span>';
+    }else if(e==='dup'){
+      h+='<span class="n11a-alerta"><b>Falla masiva INC-24117</b> en la central Sur.</span><span style="color:var(--warm)">El aviso estaba, pero el agente que tomó esta llamada no buscó la falla y abrió un ticket aparte: el NOC recibe una investigación repetida.</span>';
+    }else if(e==='mal'){
+      h+='<span class="n11a-alerta"><b>Vinculada a INC-24117</b> por el agente, «porque hay una falla grande».</span><span style="color:var(--warm)">Error: la clienta es de la central Norte. Nadie atiende su Wi-Fi y, al cerrar el padre, recibirá un aviso de «servicio restablecido» de algo que nunca tuvo.</span>';
+    }else{
+      h+='<span class="n11a-ok">Sin fallas masivas en la '+c.donde+'. Ticket individual: su problema es otro y se atiende aparte.</span>';
+    }
+    $('#n11a-pant').innerHTML=h;
+  }
+  function dibujar(){
+    const hora=+$('#n11a-h').value;$('#n11a-hv').textContent='00:'+String(hora).padStart(2,'0');
+    [0,1,2].forEach(k=>$('#n11a-m'+k).setAttribute('aria-pressed',k===modo?'true':'false'));
+    const g=$('#n11a-grid');g.innerHTML='';
+    L.forEach(c=>{const b=document.createElement('button');b.type='button';b.textContent=c.h.slice(3);
+      const llego=c.min<=hora;b.disabled=!llego;
+      if(llego)b.className=estado(c,modo)+(sel===c.i?' sel':'');
+      b.setAttribute('aria-label','Llamada de las '+c.h+', '+c.donde+(llego?'':' (todavía no llega)'));
+      b.addEventListener('click',()=>{sel=c.i;dibujar();});g.appendChild(b);});
+    if(sel!==null&&L[sel].min>hora)sel=null;
+    pantalla(sel===null?null:L[sel]);
+    const R=[0,1,2].map(m=>cuentas(m,hora)),r=R[modo];
+    const nom=['Sin padre','A mano','Por zona'];
+    const mx=Math.max(41,...R.map(x=>x.inv)),mm=Math.max(330,...R.map(x=>x.min));
+    let s='<text x="4" y="14" class="tm">Investigaciones en el NOC</text><text x="304" y="14" class="tm">Minutos de agente</text>';
+    R.forEach((x,k)=>{const y=26+k*30,col=k===modo?'var(--accent)':'var(--grid)';
+      s+='<text x="4" y="'+(y+14)+'" class="tx">'+nom[k]+'</text><rect x="70" y="'+(y+2)+'" width="'+Math.max(2,x.inv/mx*190)+'" height="16" rx="3" style="fill:'+col+'"/><text x="'+(76+x.inv/mx*190)+'" y="'+(y+14)+'" class="tx">'+x.inv+'</text>';
+      s+='<rect x="370" y="'+(y+2)+'" width="'+Math.max(2,x.min/mm*190)+'" height="16" rx="3" style="fill:'+col+'"/><text x="'+(376+x.min/mm*190)+'" y="'+(y+14)+'" class="tx">'+x.min+'</text>';});
+    $('#n11a-svg').innerHTML=s;
+    const sur=L.filter(c=>c.min<=hora&&c.sur).length;
+    let t='<span class="big">'+r.n+' llamadas a las 00:'+String(hora).padStart(2,'0')+' ('+sur+' de la central Sur) → '+r.inv+' investigaciones en el NOC</span>';
+    t+='<span>Tiempo de agentes: '+r.min+' minutos. Clientes que recibirán el aviso de cierre en cascada: '+(modo===0?'ninguno: no hay padre del que colgarse':r.avisos)+'.</span>';
+    if(modo===0)t+='<span class="warn">Cada llamada del corte se investiga por separado: el NOC ve el mismo problema '+sur+' veces y cada cliente reinicia su router en vano.</span>';
+    if(modo===1)t+='<span class="warn">El padre ayuda, pero a mano se escapan llamadas (investigaciones repetidas) y se cuelan otras que no son del corte ('+r.mal+' mal vinculada'+(r.mal===1?'':'s')+').</span>';
+    if(modo===2)t+='<span class="ok">Una sola investigación por el corte, más las '+(r.inv-1)+' llamadas de otras centrales que se atienden aparte. Nada mal vinculado.</span>';
+    $('#n11a-out').innerHTML=t;
+  }
+  [0,1,2].forEach(k=>$('#n11a-m'+k).addEventListener('click',()=>{modo=k;dibujar();}));
+  $('#n11a-h').addEventListener('input',dibujar);
+  dibujar();
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const RESP={1:15,2:30,3:120,4:480}, REST={1:240,2:480,3:1440,4:4320};
+  const T=[
+    {id:'INC-24081',q:'Lunes 21:41 · enlace de la OLT-NORTE-3 al 96 %',p:3,w:300,e:0},
+    {id:'INC-24102',q:'Martes 15:10 · casa 1203 sin servicio (espera al cliente)',p:4,w:25,e:120},
+    {id:'INC-24117',q:'Miércoles 00:16 · central Sur aislada',p:1,w:205,e:0},
+    {id:'INC-24139',q:'Jueves 10:20 · Farmacia Las Acacias navega lento (contrato: 8 h)',p:3,w:530,e:0,k:480},
+    {id:'INC-24166',q:'Viernes 19:32 · apagón en la central Lago (espera a la empresa eléctrica)',p:2,w:28,e:490}
+  ];
+  const hm=m=>{m=Math.round(m);return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':'');};
+  const tb=$('#n11b-tbl');
+  T.forEach((t,i)=>{const f=document.createElement('div');f.className='n11b-fila';
+    f.innerHTML='<div><b>'+t.id+'</b><small>'+t.q+'</small></div><select id="n11b-s'+i+'" aria-label="Prioridad de '+t.id+'">'+[1,2,3,4].map(p=>'<option value="'+p+'"'+(p===t.p?' selected':'')+'>P'+p+'</option>').join('')+'</select>';
+    tb.appendChild(f);f.querySelector('select').addEventListener('change',calc);});
+  function calc(){
+    const d=+$('#n11b-d').value,pausa=$('#n11b-p').checked;$('#n11b-dv').textContent=d+' min';
+    let s='<text x="150" y="16" class="tm">tiempo consumido del plazo (la línea punteada es el plazo)</text>',ven=[],ok=0;
+    T.forEach((t,i)=>{const p=+$('#n11b-s'+i).value,lim=Math.min(REST[p],t.k||1e9);
+      const usado=d+t.w+(pausa?0:t.e),r=usado/lim,y=30+i*42;
+      const W=440,X=150,esc=v=>Math.min(v,2)*W/2;
+      s+='<text x="4" y="'+(y+14)+'" class="tx">'+t.id+'</text><text x="4" y="'+(y+28)+'" class="tm">P'+p+' · plazo '+hm(lim)+(t.k&&t.k<REST[p]?' (contrato)':'')+'</text>';
+      s+='<rect x="'+X+'" y="'+y+'" width="'+W+'" height="22" rx="4" class="esp"/>';
+      s+='<rect x="'+X+'" y="'+y+'" width="'+Math.max(2,esc(r))+'" height="22" rx="4" class="'+(r>1?'mal':'ok')+'"/>';
+      if(pausa&&t.e)s+='<text x="'+(X+esc(r)+6)+'" y="'+(y+15)+'" class="tm">+'+hm(t.e)+' en pausa</text>';
+      s+='<line x1="'+(X+W/2)+'" y1="'+(y-4)+'" x2="'+(X+W/2)+'" y2="'+(y+26)+'" class="lim"/>';
+      s+='<text x="'+(X+W+6)+'" y="'+(y+15)+'" class="tx">'+Math.round(r*100)+' %</text>';
+      const resp=d>RESP[p];
+      if(r>1||resp)ven.push(t.id+(r>1?' vence el plazo de restablecer por '+hm(usado-lim):'')+(r>1&&resp?' y':'')+(resp?' vence el plazo de respuesta ('+hm(RESP[p])+')':''));else ok++;
+    });
+    $('#n11b-svg').innerHTML=s;
+    let h='<span class="'+(ven.length?'warn':'ok')+'">'+ok+' de 5 tickets dentro de plazo</span>';
+    ven.forEach(v=>h+='<span>'+v+'.</span>');
+    if(!pausa)h+='<span>Sin pausa, el apagón de la central Lago cuenta las horas que esperó a la empresa eléctrica, que el NOC no podía acortar.</span>';
+    if(d>=30)h+='<span>Con una demora de '+d+' minutos, los tickets urgentes vencen su plazo de respuesta antes de que alguien los mire: una noche cargada se nota primero en los P1.</span>';
+    $('#n11b-out').innerHTML=h;
+  }
+  $('#n11b-d').addEventListener('input',calc);$('#n11b-p').addEventListener('change',calc);
+  calc();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plataformas NMS · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="plataformas-nms">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 13 DE 13</span><h1>Plataformas NMS: elegir, desplegar y automatizar</h1><p class="lede">Un NMS es software que hay que elegir, instalar, dimensionar, duplicar y vigilar como cualquier otro sistema crítico. Este capítulo cierra el curso con la plataforma: código abierto o comercial, colectores en cada central, cuántos datos entran por segundo, qué pasa si el propio NMS se cae y cómo se conecta con el resto de los sistemas.</p></header>
+<section><div class="prose"><p>Miércoles, 00:16. La correlación del NMS ya convirtió 3.214 eventos en una sola alarma: «central Sur aislada». Durante todo el curso dimos por hecho que esa pantalla estaba ahí. Pero la pantalla es un programa que corre en unos servidores del centro de datos, que guarda sus datos en un disco, que recibe esos 3.000 eventos por una red y que, como todo programa, se puede caer.</p><p>Ahora imagina dos variantes de esa noche. En la primera, la tormenta de eventos llena la cola del servidor del NMS y el programa se detiene a las 00:15. Nadie lo nota: la pantalla sigue mostrando el último dibujo, todo en verde. Daniela se entera del corte a las 00:45, cuando el centro de atención la llama porque los teléfonos no paran. En la segunda variante pasa lo mismo, pero a las 00:17 suena el teléfono de guardia de Daniela con un mensaje que no viene del NMS: «el NMS dejó de dar señales de vida». Pierde dos minutos, no treinta.</p><p>La diferencia entre las dos noches no está en el software que se eligió, sino en cómo se desplegó. Este capítulo trata de eso: cómo se elige una plataforma, cómo se reparte por la red, cuánto tiene que aguantar, quién la vigila a ella y cómo se conecta con el resto de los sistemas del operador. El <a href="https://aaramirez.github.io/telco/29-las-plataformas-de-gestion-en-la-practica.html" target="_blank" rel="noopener">capítulo 29 de «Cómo funciona un telco»</a> presenta las herramientas en una lectura corta; aquí se ven por dentro.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en el sistema de alarmas de un edificio grande. Hay sensores en cada piso, una central en el sótano que los escucha y una empresa de seguridad que recibe los avisos. Si alguien corta el cable de la central, los sensores pueden seguir sonando, pero nadie se entera. Por eso las buenas centrales mandan cada pocos minutos una señal de «sigo viva» a la empresa de seguridad, y es la empresa la que se preocupa si esa señal deja de llegar. Y en cada piso hay una cajita que guarda lo que pasó, por si la conexión con el sótano se corta un rato.</p></div></section>
+<section><h2>Código abierto o plataforma comercial</h2><div class="prose"><p>Las plataformas de monitoreo de red se reparten en dos familias, con muchas variantes en el medio.</p><p>El <b>código abierto</b> (<i>open source</i>) es software cuyo código se publica y que se puede usar sin pagar licencia, bajo las condiciones de su licencia. Cuatro ejemplos públicos muy usados:</p><ul><li><b>Zabbix</b>: una plataforma completa, con colectores, base de datos relacional, motor de alarmas, tableros y notificaciones. Habla SNMP, recibe traps y tiene plantillas listas para equipos de muchas marcas. La empresa que lo desarrolla vende soporte y capacitación.</li><li><b>LibreNMS</b>: nacido para redes. Descubre equipos solo por SNMP y LLDP (capítulo 2), dibuja la topología y trae soporte para cientos de modelos de routers, switches y OLT.</li><li><b>Prometheus</b>: un sistema de métricas pensado para servidores y aplicaciones, cada vez más usado en redes. Guarda los datos en una <b>base de series de tiempo</b> (<i>time series database</i>), una base hecha para guardar números con su hora, y deja las alarmas a un componente aparte, Alertmanager.</li><li><b>Grafana</b>: no recolecta nada; dibuja tableros con los datos de otros (Prometheus, Zabbix, bases de datos). Es la vitrina de muchas de estas plataformas (capítulo 10).</li></ul><p>Las <b>plataformas comerciales</b> se compran o se alquilan con una licencia que suele cobrarse por equipo, por métrica o por usuario. Ejemplos públicos del mercado son PRTG, SolarWinds y las plataformas de gestión de los grandes fabricantes de equipos de red. A cambio del precio traen soporte con plazos, modelos de equipos ya cargados y, muchas veces, funciones que el código abierto deja para armar: correlación avanzada, reportes listos, integración con el sistema de gestión del fabricante (el EMS del capítulo 1). Hay una tercera forma, el <b>software como servicio</b> (<i>Software as a Service</i>, SaaS): la plataforma corre en la nube del proveedor y se paga una cuota mensual.</p><div class="tbl"><table><thead><tr><th></th><th>Código abierto</th><th>Comercial (instalado)</th><th>Software como servicio</th></tr></thead><tbody><tr><td>Licencia</td><td>Sin costo, con las reglas de su licencia</td><td>Por equipo, métrica o usuario</td><td>Cuota mensual</td></tr><tr><td>Quién lo opera</td><td>El equipo propio</td><td>El equipo propio, con soporte del proveedor</td><td>El proveedor</td></tr><tr><td>Adaptación</td><td>Total, si hay gente que sepa</td><td>La que permita el producto</td><td>Poca</td></tr><tr><td>Dónde están los datos</td><td>En casa</td><td>En casa</td><td>En la nube del proveedor</td></tr><tr><td>Riesgo principal</td><td>Depender de pocas personas que lo saben mantener</td><td>Depender del proveedor y de su precio</td><td>Que la red de gestión tenga que salir a Internet</td></tr></tbody></table></div><p>No hay una respuesta correcta para todos. Muchos operadores medianos combinan: un NMS de código abierto para vigilar toda la red, el EMS de cada fabricante para el detalle, y Grafana para los tableros. Lo que sí es igual en todos los caminos es lo que sigue en este capítulo: hay que repartirlo, dimensionarlo, duplicarlo y vigilarlo.</p></div></section>
+<section><h2>Arquitectura distribuida: colectores por región</h2><div class="prose"><p>Un NMS chico vive en un solo servidor: pregunta a todos los equipos, guarda, alarma y dibuja. Funciona hasta que la red crece o se reparte en varias ciudades. Ahí aparecen dos problemas. El primero es la <b>carga</b>: un solo servidor no alcanza para preguntarle a todo cada minuto. El segundo es la <b>distancia</b>: cada pregunta SNMP y cada respuesta cruzan la red troncal, y si la troncal se corta, el NMS se queda ciego justo donde más necesita ver.</p><p>La solución es separar el trabajo en dos capas. Los <b>colectores</b> (<i>collectors</i>, también <i>pollers</i> o <i>proxies</i>) son programas livianos que se instalan cerca de los equipos, por ejemplo uno en cada central. Cada uno pregunta a los equipos de su zona, recibe sus avisos, y manda los resultados, ya resumidos y comprimidos, al <b>servidor central</b>, que guarda, correlaciona, alarma y dibuja. Los nombres cambian: Zabbix los llama <i>proxies</i>, LibreNMS habla de <i>distributed pollers</i>, y en Prometheus se arma con un servidor en cada región que reenvía sus datos al central.</p></div><figure class="fig fig-arquitectura" id="13-diagrama-1"><div class="lienzo"><svg viewBox="0 0 960 500" style="min-width:760px" role="img" aria-label="El NMS de Fibra Ejemplo, repartido. A la derecha, el centro de datos con el servidor central del NMS en dos nodos, su base de datos y los tableros, junto a los routers CORE-1 y CORE-2. A la izquierda, las ocho centrales, cada una con su router de agregación, sus OLT y un colector que les pregunta por la red de gestión 10.10.0.0/16. Los colectores mandan sus datos al centro de datos por la red troncal, en su VLAN de gestión. La central Sur está resaltada: el miércoles su troncal se cortó y su colector quedó aislado, guardando datos. Arriba, afuera, un monitoreo externo que solo escucha el latido del NMS.">
+  <defs>
+    <marker id="n131-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n131-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+  </defs>
+  <rect x="10" y="70" width="520" height="420" rx="12" class="d-oper" style="fill-opacity:.25"/>
+  <text x="24" y="94" class="t t-xs t-b k-oper">OCHO CENTRALES · RED DE GESTIÓN 10.10.0.0/16</text>
+  <rect x="20" y="110" width="230" height="78" rx="10" class="caja"/>
+  <text x="32" y="132" class="t t-b">Central Centro</text>
+  <text x="32" y="152" class="t t-s t-m">AGR-CENTRO-1 · unas 6 OLT</text>
+  <rect x="150" y="160" width="88" height="22" rx="4" class="c-red"/><text x="194" y="175" text-anchor="middle" class="t t-s">colector</text>
+  <path d="M194 182V195H520" class="ln s-red" style="stroke-width:1.4"/>
+  <rect x="270" y="110" width="230" height="78" rx="10" class="caja"/>
+  <text x="282" y="132" class="t t-b">Central Norte</text>
+  <text x="282" y="152" class="t t-s t-m">AGR-NORTE-1 · unas 6 OLT</text>
+  <rect x="400" y="160" width="88" height="22" rx="4" class="c-red"/><text x="444" y="175" text-anchor="middle" class="t t-s">colector</text>
+  <path d="M488 171H520" class="ln s-red" style="stroke-width:1.4"/>
+  <rect x="20" y="202" width="230" height="78" rx="10" class="c-fis"/>
+  <text x="32" y="224" class="t t-b">Central Sur</text>
+  <text x="32" y="244" class="t t-s t-m">AGR-SUR-1 · unas 6 OLT</text>
+  <rect x="150" y="252" width="88" height="22" rx="4" class="c-red"/><text x="194" y="267" text-anchor="middle" class="t t-s">colector</text>
+  <path d="M194 274V287H520" class="ln s-red ln-d" style="stroke-width:1.4"/>
+  <rect x="270" y="202" width="230" height="78" rx="10" class="caja"/>
+  <text x="282" y="224" class="t t-b">Central Este</text>
+  <text x="282" y="244" class="t t-s t-m">AGR-ESTE-1 · unas 6 OLT</text>
+  <rect x="400" y="252" width="88" height="22" rx="4" class="c-red"/><text x="444" y="267" text-anchor="middle" class="t t-s">colector</text>
+  <path d="M488 263H520" class="ln s-red" style="stroke-width:1.4"/>
+  <rect x="20" y="294" width="230" height="78" rx="10" class="caja"/>
+  <text x="32" y="316" class="t t-b">Central Oeste</text>
+  <text x="32" y="336" class="t t-s t-m">AGR-OESTE-1 · unas 6 OLT</text>
+  <rect x="150" y="344" width="88" height="22" rx="4" class="c-red"/><text x="194" y="359" text-anchor="middle" class="t t-s">colector</text>
+  <path d="M194 366V379H520" class="ln s-red" style="stroke-width:1.4"/>
+  <rect x="270" y="294" width="230" height="78" rx="10" class="caja"/>
+  <text x="282" y="316" class="t t-b">Central Puerto</text>
+  <text x="282" y="336" class="t t-s t-m">AGR-PUERTO-1 · unas 6 OLT</text>
+  <rect x="400" y="344" width="88" height="22" rx="4" class="c-red"/><text x="444" y="359" text-anchor="middle" class="t t-s">colector</text>
+  <path d="M488 355H520" class="ln s-red" style="stroke-width:1.4"/>
+  <rect x="20" y="386" width="230" height="78" rx="10" class="caja"/>
+  <text x="32" y="408" class="t t-b">Central Lago</text>
+  <text x="32" y="428" class="t t-s t-m">AGR-LAGO-1 · unas 6 OLT</text>
+  <rect x="150" y="436" width="88" height="22" rx="4" class="c-red"/><text x="194" y="451" text-anchor="middle" class="t t-s">colector</text>
+  <path d="M194 458V471H520" class="ln s-red" style="stroke-width:1.4"/>
+  <rect x="270" y="386" width="230" height="78" rx="10" class="caja"/>
+  <text x="282" y="408" class="t t-b">Central Valle</text>
+  <text x="282" y="428" class="t t-s t-m">AGR-VALLE-1 · unas 6 OLT</text>
+  <rect x="400" y="436" width="88" height="22" rx="4" class="c-red"/><text x="444" y="451" text-anchor="middle" class="t t-s">colector</text>
+  <path d="M488 447H520" class="ln s-red" style="stroke-width:1.4"/>
+  <path d="M520 150V478" class="ln s-red" style="stroke-width:3"/>
+  <text x="330" y="293" class="t t-b k-warm" style="font-size:16px">✕</text>
+  <text x="32" y="267" class="t t-s k-warm t-b">aislada</text>
+  <path d="M522 290H598" class="ln s-red" style="stroke-width:3" marker-end="url(#n131-fl-red)"/>
+  <text x="540" y="470" class="t t-s k-red" transform="rotate(-90 540 470)">troncal · VLAN de gestión</text>
+
+  
+  <rect x="600" y="70" width="350" height="420" rx="12" class="d-sis" style="fill-opacity:.3"/>
+  <text x="614" y="94" class="t t-xs t-b k-sis">CENTRO DE DATOS</text>
+  <rect x="620" y="110" width="150" height="40" rx="8" class="caja"/><text x="695" y="135" text-anchor="middle" class="t t-b">CORE-1</text>
+  <rect x="784" y="110" width="150" height="40" rx="8" class="caja"/><text x="859" y="135" text-anchor="middle" class="t t-b">CORE-2</text>
+  <rect x="620" y="200" width="314" height="120" rx="10" class="c-red"/>
+  <text x="777" y="224" text-anchor="middle" class="t t-b">Servidor central del NMS</text>
+  <rect x="636" y="236" width="134" height="34" rx="6" class="caja"/><text x="703" y="258" text-anchor="middle" class="t t-s">nodo activo</text>
+  <rect x="784" y="236" width="134" height="34" rx="6" class="caja"/><text x="851" y="258" text-anchor="middle" class="t t-s">nodo en espera</text>
+  <text x="777" y="300" text-anchor="middle" class="t t-s">correlación · alarmas · notificaciones</text>
+  <rect x="620" y="340" width="150" height="56" rx="8" class="caja"/><text x="695" y="364" text-anchor="middle" class="t t-b">Base de datos</text><text x="695" y="382" text-anchor="middle" class="t t-s t-m">duplicada</text>
+  <rect x="784" y="340" width="150" height="56" rx="8" class="caja"/><text x="859" y="364" text-anchor="middle" class="t t-b">Tableros</text><text x="859" y="382" text-anchor="middle" class="t t-s t-m">pantallas del NOC</text>
+  <path d="M695 322V338M859 322V338" class="ln" style="stroke-width:1.6"/>
+  <text x="777" y="430" text-anchor="middle" class="t t-s t-m">también aquí: nombres, RADIUS y ACS</text>
+
+  
+  <rect x="600" y="8" width="350" height="44" rx="10" class="d-inet"/>
+  <text x="775" y="35" text-anchor="middle" class="t t-b">Monitoreo externo · fuera del centro de datos</text>
+  <path d="M900 198V54" class="ln ln-d" style="stroke-width:1.8" marker-end="url(#n131-fl)"/>
+  <text x="892" y="186" text-anchor="end" class="t t-s">latido cada minuto</text>
+</svg></div><figcaption><b>El NMS de Fibra Ejemplo, repartido.</b> A la derecha, el centro de datos con el servidor central del NMS (dos nodos), su base de datos y los tableros, junto a los routers <code>CORE-1</code> y <code>CORE-2</code>. A la izquierda, las ocho centrales, cada una con su router de agregación, sus OLT y un colector pequeño que les pregunta por la red de gestión <code>10.10.0.0/16</code>. Los colectores mandan sus datos al centro de datos por la misma red troncal que usan los clientes, en su propia VLAN de gestión. La central Sur está resaltada: el miércoles, su troncal se cortó y su colector quedó aislado, guardando datos. Afuera de todo, arriba, un monitoreo externo que solo escucha el latido del NMS.</figcaption></figure><div class="prose"><p>En Fibra Ejemplo hay un colector en cada una de las ocho centrales, una máquina virtual pequeña junto al router de agregación. Cada uno vigila los equipos de su central y las ONT que ven sus OLT. El de la central Sur, por ejemplo, vigila doce: <code>AGR-SUR-1</code>, <code>BNG-SUR-1</code> y <code>BNG-SUR-2</code>, de <code>OLT-SUR-1</code> a <code>OLT-SUR-6</code>, y <code>SWG-SUR-1</code>, <code>ENE-SUR-1</code> y <code>AMB-SUR-1</code>. Esa decisión tiene tres ventajas:</p><ul><li><b>Reparte la carga</b>: el servidor central no hace preguntas; recibe resultados.</li><li><b>Ahorra red</b>: el sondeo, que es lo que más tráfico mueve, se queda dentro de la central.</li><li><b>Aguanta un corte</b>: si la troncal de una central se corta, su colector sigue preguntando y <b>guarda los datos en su memoria local</b> hasta que vuelve el enlace. Eso pasó el miércoles: el colector de la central Sur quedó aislado de 00:14 a 03:41, siguió midiendo y, cuando los enlaces subieron, mandó las tres horas y media que tenía guardadas. El análisis posterior del viernes (capítulo 12) tuvo las gráficas completas de la central Sur durante el corte.</li></ul></div><figure class="fig fig-flujo" id="13-diagrama-2"><div class="lienzo"><svg viewBox="0 0 960 560" style="min-width:760px" role="img" aria-label="Un colector durante un corte. Participantes: los equipos de la central Sur, el colector de la central Sur, la red troncal y el servidor central del NMS. Uno, el colector pregunta a los equipos cada minuto. Dos, manda los resultados al servidor central. Tres, a las 00:14 se corta la troncal y los envíos fallan. Cuatro, el servidor central deja de recibir datos del colector y lo marca como no disponible, parte de la alarma raíz. Cinco, el colector sigue preguntando y guarda todo en su memoria local. Seis, a las 03:41 vuelve el enlace y el colector manda lo guardado. Siete, el servidor lo acomoda en su hora y las gráficas quedan sin huecos. A la derecha, las fases normal, aislado y recuperación.">
+  <defs>
+    <marker id="n132-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n132-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+    <marker id="n132-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+  <g class="t t-b" text-anchor="middle">
+    <rect x="20" y="14" width="160" height="50" rx="10" class="caja"/><text x="100" y="36">Equipos</text><text x="100" y="54" class="t-s t-m" style="font-weight:400">de la central Sur</text>
+    <rect x="215" y="14" width="160" height="50" rx="10" class="c-red"/><text x="295" y="36">Colector Sur</text><text x="295" y="54" class="t-s" style="font-weight:400">con memoria local</text>
+    <rect x="410" y="14" width="160" height="50" rx="10" class="c-fis"/><text x="490" y="44">Red troncal</text>
+    <rect x="605" y="14" width="160" height="50" rx="10" class="c-red"/><text x="685" y="36">NMS central</text><text x="685" y="54" class="t-s" style="font-weight:400">centro de datos</text>
+  </g>
+  <g><line x1="100" y1="64" x2="100" y2="520" class="vida"/><line x1="295" y1="64" x2="295" y2="520" class="vida"/><line x1="490" y1="64" x2="490" y2="520" class="vida"/><line x1="685" y1="64" x2="685" y2="520" class="vida"/></g>
+  <g class="t t-s">
+    <path d="M295 100H102" class="ln s-red" style="stroke-width:2" marker-end="url(#n132-fl-red)"/>
+    <text x="110" y="94">① pregunta cada minuto</text>
+    <path d="M295 140H683" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n132-fl-apl)"/>
+    <text x="304" y="134">② resultados resumidos y comprimidos</text>
+    <text x="8" y="196" class="t-mono t-b">00:14</text>
+    <path d="M295 192H486" class="ln s-apl" style="stroke-width:2.2"/>
+    <text x="478" y="198" class="k-warm t-b" style="font-size:18px">✕</text>
+    <text x="304" y="186">③ el envío falla</text>
+    <rect x="671" y="214" width="28" height="44" rx="4" class="c-red"/>
+    <text x="664" y="232" text-anchor="end">④ «colector Sur no disponible»:</text>
+    <text x="664" y="248" text-anchor="end">parte de la alarma raíz</text>
+    <path d="M295 290H102" class="ln s-red" style="stroke-width:2" marker-end="url(#n132-fl-red)"/>
+    <path d="M295 320H102" class="ln s-red" style="stroke-width:2" marker-end="url(#n132-fl-red)"/>
+    <path d="M295 350H102" class="ln s-red" style="stroke-width:2" marker-end="url(#n132-fl-red)"/>
+    <rect x="281" y="276" width="28" height="104" rx="4" class="c-red" style="fill-opacity:.5"/>
+    <text x="318" y="314">⑤ sigue midiendo y guarda:</text>
+    <text x="318" y="330" class="t-m">3 h 27 min de datos en espera</text>
+    <text x="8" y="420" class="t-mono t-b">03:41</text>
+    <path d="M295 416H683" class="ln s-apl" style="stroke-width:3" marker-end="url(#n132-fl-apl)"/>
+    <text x="304" y="410">⑥ vuelve el enlace: manda lo guardado</text>
+    <rect x="671" y="436" width="28" height="44" rx="4" class="c-red"/>
+    <text x="664" y="456" text-anchor="end">⑦ acomoda cada valor en su hora:</text>
+    <text x="664" y="472" text-anchor="end">gráficas sin huecos para el viernes</text>
+  </g>
+  <g class="t t-xs t-b">
+    <path d="M820 90v62" class="ln s-apl" style="stroke-width:3"/><text x="832" y="118" class="k-apl">NORMAL</text><text x="832" y="132" class="t-m">cada minuto</text>
+    <path d="M820 176v210" class="ln s-fis" style="stroke-width:3"/><text x="832" y="280" class="k-fis">AISLADO</text><text x="832" y="294" class="t-m">el colector guarda</text>
+    <path d="M820 400v84" class="ln s-red" style="stroke-width:3"/><text x="832" y="438" class="k-red">RECUPERACIÓN</text><text x="832" y="452" class="t-m">minutos</text>
+  </g>
+  <text x="480" y="548" text-anchor="middle" class="t t-s t-m">Lo que el colector puede guardar tiene un límite en horas: se elige pensando en el peor corte razonable.</text>
+</svg></div><figcaption><b>Un colector durante un corte.</b> Cuatro participantes: los equipos de la central Sur, el colector de la central Sur, la red troncal y el servidor central del NMS; el tiempo corre hacia abajo. ① El colector pregunta a los equipos cada minuto y ② manda los resultados al servidor central. ③ A las 00:14 se corta la troncal: los envíos fallan. ④ El servidor central deja de recibir datos del colector y lo marca como no disponible: esa ausencia es parte de la alarma raíz. ⑤ El colector sigue preguntando y guarda todo en su memoria local. ⑥ A las 03:41 vuelve el enlace y el colector manda lo guardado, ⑦ el servidor lo acomoda en su hora y las gráficas quedan sin huecos. A la derecha, las fases: normal, aislado y recuperación.</figcaption></figure><div class="prose"><p>El colector tiene su propio límite: cuánto guarda. Zabbix, por ejemplo, permite configurar cuántas horas de datos retiene un proxy sin conexión; si el corte dura más, lo más viejo se pierde. Es un número que se elige pensando en el peor corte razonable.</p></div></section>
+<section><h2>Escala: equipos, métricas por segundo y almacenamiento</h2><div class="prose"><p>¿Cuánto tiene que aguantar un NMS? La pregunta no es cuántos equipos vigila, sino <b>cuántos valores por segundo</b> le llegan. Cada número que el NMS lee de un equipo (el tráfico de un puerto, la temperatura de una tarjeta, la potencia de una ONT) es una <b>métrica</b> (<i>metric</i>), y cada lectura es un valor. La cuenta es simple:</p><p><b>valores por segundo = equipos × métricas por equipo ÷ intervalo de sondeo en segundos</b></p><p>Fibra Ejemplo vigila unos 250 equipos. Un router de agregación con decenas de puertos puede tener cientos de métricas; un sistema de energía, pocas. Con un promedio de 400 métricas por equipo leídas cada minuto, son 250 × 400 ÷ 60 ≈ 1.670 valores por segundo. Las ONT se suman aparte: el NMS no les pregunta a ellas, sino a cada OLT por sus ONT. Si de cada una de las cien mil ONT se leen seis datos cada quince minutos (estado, potencia recibida y emitida, temperatura y tráfico de subida y bajada), son 100.000 × 6 ÷ 900 ≈ 670 valores por segundo más. En total, unos 2.300 valores por segundo, las 24 horas.</p><p>Eso es un dato por segundo para el procesador y otro para el disco. ¿Cuánto ocupa? Depende de cómo se guarde:</p><ul><li>En una <b>base relacional</b>, como la que usa Zabbix, cada valor numérico ocupa unos 90 bytes, según su documentación. 2.300 valores por segundo son unos 200 millones al día: casi 18 GB diarios, y unos 1,6 TB para tres meses de historia.</li><li>En una <b>base de series de tiempo</b> comprimida, como la de Prometheus, cada valor ocupa de 1 a 2 bytes, porque guarda solo cuánto cambió cada número respecto del anterior. Los mismos tres meses caben en unas decenas de gigabytes.</li></ul><p>Las plataformas relacionales compensan con las <b>tendencias</b> (<i>trends</i>): guardan cada valor unos días y después solo el promedio, el mínimo y el máximo de cada hora, que ocupan mucho menos. Para mirar la capacidad del año pasado (capítulo 10) alcanza con las tendencias; para el análisis posterior del miércoles hacía falta el detalle minuto a minuto.</p></div><div class="lab" id="13-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Dimensiona el monitoreo</h3></div><p class="hint">Mueve los equipos, las métricas por equipo y el intervalo de sondeo, las ONT y cada cuánto se leen, los días de historia y el tipo de base de datos. Mira cuántos valores por segundo entran, cuántos colectores hacen falta y cuánto disco ocupa la historia. Empieza con los números de Fibra Ejemplo y prueba qué pasa si las ONT se leen cada minuto.</p><style>
+[id="13-lab-1"] svg{width:100%;height:auto;display:block;font-family:var(--f-display)}
+[id="13-lab-1"] svg .tx{fill:var(--ink);font-size:12px}
+[id="13-lab-1"] svg .tm{fill:var(--muted);font-size:11px}
+[id="13-lab-1"] svg .eq{fill:var(--c-red)}
+[id="13-lab-1"] svg .on{fill:var(--c-enl)}
+[id="13-lab-1"] svg .bg{fill:var(--grid)}
+[id="13-lab-1"] svg .ref{stroke:var(--warm);stroke-width:2;stroke-dasharray:5 4}
+[id="13-lab-1"] svg .reft{fill:var(--warm);font-size:11px;font-weight:600}
+</style>
+<div class="ctls">
+  <label class="ctl">Equipos vigilados <output id="n13a-ev">250</output><input type="range" id="n13a-e" min="50" max="2000" step="50" value="250" aria-label="Número de equipos vigilados"></label>
+  <label class="ctl">Métricas por equipo <output id="n13a-mv">400</output><input type="range" id="n13a-m" min="20" max="1500" step="20" value="400" aria-label="Métricas por equipo"></label>
+  <label class="ctl">Sondeo de los equipos <output id="n13a-iv">1 min</output><input type="range" id="n13a-i" min="0" max="4" step="1" value="2" aria-label="Intervalo de sondeo de los equipos"></label>
+  <label class="ctl">ONT vistas por las OLT <output id="n13a-ov">100.000</output><input type="range" id="n13a-o" min="0" max="300000" step="10000" value="100000" aria-label="Número de ONT"></label>
+  <label class="ctl">Datos por ONT <output id="n13a-dv">6</output><input type="range" id="n13a-d" min="1" max="20" step="1" value="6" aria-label="Datos que se leen de cada ONT"></label>
+  <label class="ctl">Lectura de las ONT <output id="n13a-jv">15 min</output><input type="range" id="n13a-j" min="0" max="4" step="1" value="2" aria-label="Cada cuánto se leen las ONT"></label>
+  <label class="ctl">Días de historia detallada <output id="n13a-hv">90</output><input type="range" id="n13a-h" min="7" max="400" step="1" value="90" aria-label="Días de historia detallada"></label>
+</div>
+<div class="btns" role="group" aria-label="Tipo de base de datos">
+  <button type="button" id="n13a-b0" aria-pressed="true">Base relacional (unos 90 bytes por valor)</button>
+  <button type="button" id="n13a-b1" aria-pressed="false">Series de tiempo comprimidas (unos 1,5 bytes)</button>
+</div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n13a-svg" viewBox="0 0 640 170" style="min-width:500px" role="img" aria-label="Barras de valores por segundo, separados en equipos y ONT, y de disco para la historia"></svg></div>
+<div class="readout texto" id="n13a-out" aria-live="polite"></div>
+<p class="hint">Números de ejemplo: 90 bytes por valor es la cifra típica que da la documentación de Zabbix para una base relacional; 1 a 2 bytes, la de Prometheus. La capacidad de un colector, 1.500 valores por segundo, es una cifra de ejemplo para una máquina virtual pequeña.</p></div><div class="prose"><p>Dos detalles completan la escala. Uno: <b>la tormenta no es el promedio</b>. El miércoles llegaron 3.214 eventos en dos minutos, encima del sondeo normal. Un NMS se dimensiona para el peor momento, con colas que aguanten el pico sin perder eventos ni caerse. Dos: <b>el colector también tiene límite</b>. En el laboratorio se usa como ejemplo un colector pequeño que procesa 1.500 valores por segundo; la documentación de cada plataforma da sus cifras según el hardware.</p></div></section>
+<section><h2>Quién vigila al vigilante</h2><div class="prose"><p>El NMS es el único sistema que avisa cuando otro sistema se cae. ¿Quién avisa cuando se cae él? Si nadie, el operador tiene un punto ciego del tamaño de toda la red, y lo peor es que no lo sabe: una pantalla congelada en verde se parece mucho a una red sana.</p><p>Hay tres defensas, y conviene tener las tres.</p><p><b>Alta disponibilidad</b> (<i>high availability</i>). El servidor central se duplica: dos nodos con los mismos datos, uno activo y otro en espera. Si el activo deja de responder, el otro toma su lugar en uno o dos minutos. Zabbix lo trae desde su versión 6.0 como un clúster de servidores; con Prometheus se corren dos servidores idénticos que leen lo mismo, y su Alertmanager se arma en grupo para no mandar avisos repetidos. La base de datos también se duplica, porque un servidor en espera sin datos no sirve.</p><p><b>El latido hacia afuera</b> (<i>heartbeat</i>, también llamado <i>dead man's switch</i>, el «interruptor del hombre muerto» de los trenes, que frena si el conductor suelta la palanca). El NMS manda cada minuto una señal de «sigo vivo» a un servicio de monitoreo <b>externo</b>, que no corre en el mismo centro de datos ni depende de la misma red. El servicio externo no busca fallas: solo espera la señal. Si deja de llegar durante unos minutos, llama al guardia. Prometheus lo trae como costumbre: una alarma llamada <code>Watchdog</code> que está siempre disparada y que viaja por toda la cadena de avisos; si un día deja de llegar, es la cadena la que está rota.</p><p><b>El monitoreo desde afuera</b>. Además del latido, un servicio externo puede probar cada pocos minutos lo que ve un cliente: si responde el portal, si resuelve el servidor de nombres, si se llega a Internet desde una red de prueba. Si el NMS no ve una falla porque él mismo está ciego, el monitoreo externo sí la ve.</p></div><figure class="fig fig-flujo" id="13-diagrama-3"><div class="lienzo"><svg viewBox="0 0 960 520" style="min-width:760px" role="img" aria-label="El latido del NMS. Participantes: el NMS, el servicio de monitoreo externo, el sistema de guardias y Daniela. Uno, cada minuto el NMS manda sigo vivo. Dos, el servicio externo reinicia su reloj. Tres, a las 00:15 el NMS se detiene y los latidos dejan de llegar. Cuatro, el reloj del servicio externo vence a los dos minutos. Cinco, el servicio externo dispara un aviso al sistema de guardias, que seis llama a Daniela: el NMS no da señales de vida. Siete, Daniela pasa al plan B, revisa a mano y llama a Rodrigo. A la derecha, las fases normal, silencio y aviso.">
+  <defs>
+    <marker id="n133-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n133-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n133-fl-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+  </defs>
+  <g class="t t-b" text-anchor="middle">
+    <rect x="20" y="14" width="160" height="50" rx="10" class="c-red"/><text x="100" y="36">NMS</text><text x="100" y="54" class="t-s" style="font-weight:400">centro de datos</text>
+    <rect x="230" y="14" width="170" height="50" rx="10" class="d-inet"/><text x="315" y="36">Monitoreo externo</text><text x="315" y="54" class="t-s" style="font-weight:400">fuera del operador</text>
+    <rect x="450" y="14" width="160" height="50" rx="10" class="c-apl"/><text x="530" y="44">Sistema de guardias</text>
+    <rect x="660" y="14" width="120" height="50" rx="10" class="caja"/><text x="720" y="44">Daniela</text>
+  </g>
+  <g><line x1="100" y1="64" x2="100" y2="480" class="vida"/><line x1="315" y1="64" x2="315" y2="480" class="vida"/><line x1="530" y1="64" x2="530" y2="480" class="vida"/><line x1="720" y1="64" x2="720" y2="480" class="vida"/></g>
+  <g class="t t-s">
+    <text x="8" y="104" class="t-mono t-b">00:13</text>
+    <path d="M100 100H313" class="ln s-apl" style="stroke-width:2" marker-end="url(#n133-fl-apl)"/>
+    <text x="110" y="94">① «sigo vivo»</text>
+    <text x="324" y="104">② reinicia el reloj: 2 min</text>
+    <text x="8" y="144" class="t-mono t-b">00:14</text>
+    <path d="M100 140H313" class="ln s-apl" style="stroke-width:2" marker-end="url(#n133-fl-apl)"/>
+    <text x="110" y="134">① «sigo vivo»</text>
+    <text x="8" y="190" class="t-mono t-b">00:15</text>
+    <rect x="86" y="176" width="28" height="28" rx="4" class="c-red"/>
+    <text x="122" y="188" class="k-warm t-b">③ el NMS se detiene:</text><text x="122" y="204" class="k-warm">no hay más latidos</text>
+    <path d="M100 212V300" class="ln ln-d s-warm" style="stroke-width:2"/>
+    <rect x="301" y="150" width="28" height="140" rx="4" class="d-inet"/>
+    <text x="338" y="240">el reloj corre</text><text x="338" y="256" class="t-m">sin latidos</text>
+    <text x="8" y="306" class="t-mono t-b">00:17</text>
+    <text x="338" y="300" class="k-warm t-b">④ vence el reloj</text>
+    <path d="M315 320H528" class="ln s-warm" style="stroke-width:2.2" marker-end="url(#n133-fl-w)"/>
+    <text x="324" y="314">⑤ aviso crítico</text>
+    <path d="M530 360H718" class="ln s-warm" style="stroke-width:2.2" marker-end="url(#n133-fl-w)"/>
+    <text x="540" y="354">⑥ llamada al teléfono</text>
+    <text x="540" y="380" class="t-m">«el NMS no da señales de vida»</text>
+    <rect x="706" y="400" width="28" height="60" rx="4" class="caja"/>
+    <text x="698" y="424" text-anchor="end">⑦ plan B: revisa a mano,</text>
+    <text x="698" y="440" text-anchor="end">llama a Rodrigo</text>
+  </g>
+  <g class="t t-xs t-b">
+    <path d="M840 86v70" class="ln s-apl" style="stroke-width:3"/><text x="852" y="118" class="k-apl">NORMAL</text><text x="852" y="132" class="t-m">1 por minuto</text>
+    <path d="M840 170v130" class="ln" style="stroke-width:3"/><text x="852" y="234" class="t-m">SILENCIO</text><text x="852" y="248" class="t-m">2 minutos</text>
+    <path d="M840 314v150" class="ln s-warm" style="stroke-width:3"/><text x="852" y="388" class="k-warm">AVISO</text><text x="852" y="402" class="t-m">desde afuera</text>
+  </g>
+  <text x="480" y="508" text-anchor="middle" class="t t-s t-m">El servicio externo no busca fallas: solo espera una señal. Su silencio es la alarma.</text>
+</svg></div><figcaption><b>El latido del NMS.</b> Cuatro participantes: el NMS, el servicio de monitoreo externo, el sistema de guardias y Daniela; el tiempo corre hacia abajo. ① Cada minuto, el NMS manda «sigo vivo» y ② el servicio externo reinicia su reloj. ③ A las 00:15 el NMS se detiene y los latidos dejan de llegar. ④ El reloj del servicio externo vence a los dos minutos. ⑤ El servicio externo dispara un aviso al sistema de guardias, que ⑥ llama a Daniela: «el NMS no da señales de vida». ⑦ Daniela pasa al plan B: revisa a mano y llama a Rodrigo. A la derecha, las fases: normal, silencio y aviso.</figcaption></figure><div class="prose"><p>Un punto fino del miércoles: el NMS no se cayó, pero <b>dejó de ver</b> la central Sur, porque la red de gestión de la central viaja por la misma troncal que se cortó. Para el NMS, el colector de la central Sur y todos sus equipos desaparecieron a la vez. La correlación lo interpretó bien, porque sabía de qué enlace colgaba la central (capítulo 7). Pero muestra un riesgo de diseño: si la gestión viaja por el mismo camino que el servicio, el NMS se queda ciego exactamente donde hay falla. Algunos operadores agregan a cada central una salida de gestión de respaldo por otro medio, como un enlace de radio o una conexión de otro proveedor, para seguir viéndola aunque se corte la troncal.</p><p>Ponlo a prueba. En el laboratorio, el NMS se cae en plena tormenta y tú decides qué defensas tenía.</p></div><div class="lab" id="13-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>¿Quién vigila al vigilante?</h3></div><p class="hint">El miércoles a las 00:14 se corta la troncal Sur, y a las 00:15 el servidor del NMS se cae por la tormenta. Activa o desactiva las defensas: un segundo servidor en espera, el latido hacia un monitoreo externo y la memoria local del colector de la central Sur. Mira a qué hora se entera el NOC, cuántos minutos estuvo ciego y qué datos se perdieron para el análisis del viernes.</p><style>
+[id="13-lab-2"] .n13b-chk{display:grid;gap:6px;font:500 .9rem var(--f-display)}
+[id="13-lab-2"] .n13b-chk label{display:flex;gap:8px;align-items:flex-start}
+[id="13-lab-2"] svg{width:100%;height:auto;display:block;font-family:var(--f-display)}
+[id="13-lab-2"] svg .tx{fill:var(--ink);font-size:12px}
+[id="13-lab-2"] svg .tm{fill:var(--muted);font-size:11px}
+[id="13-lab-2"] svg .up{fill:var(--good)}
+[id="13-lab-2"] svg .down{fill:var(--warm)}
+[id="13-lab-2"] svg .gap{fill:var(--warm);opacity:.35}
+[id="13-lab-2"] svg .buf{fill:var(--c-fis);opacity:.55}
+[id="13-lab-2"] svg .bg{fill:var(--grid)}
+[id="13-lab-2"] svg .mk{fill:var(--accent)}
+[id="13-lab-2"] svg .eje{stroke:var(--line);stroke-width:1}
+</style>
+<div class="n13b-chk">
+  <label><input type="checkbox" id="n13b-c" checked> El servidor del NMS se cae a las 00:15, ahogado por la tormenta</label>
+  <label><input type="checkbox" id="n13b-h"> Defensa 1: un segundo servidor en espera (alta disponibilidad)</label>
+  <label><input type="checkbox" id="n13b-l"> Defensa 2: latido cada minuto hacia un monitoreo externo</label>
+  <label><input type="checkbox" id="n13b-b"> Defensa 3: los colectores de las centrales guardan datos en su memoria local</label>
+</div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n13b-svg" viewBox="0 0 640 210" style="min-width:500px" role="img" aria-label="Línea de tiempo de la noche: estado del NMS, visión de la central Sur, datos guardados y momento en que el NOC se entera"></svg></div>
+<div class="readout texto" id="n13b-out" aria-live="polite"></div>
+<p class="hint">Tiempos de ejemplo: el segundo servidor toma el lugar del primero en 2 minutos; el latido avisa a los 2 minutos sin señal; sin ningún aviso, el NOC se entera cuando el centro de atención llama por los reclamos.</p></div></section>
+<section><h2>Respuestas automáticas a alarmas</h2><div class="prose"><p>Un runbook (capítulo 12) es una lista de pasos que una persona sigue. Muchos de esos pasos son mecánicos: hacer un ping desde dos routers, consultar el RADIUS, mirar si hay una ventana de mantenimiento. Si son mecánicos, los puede hacer el NMS en el mismo segundo en que se activa la alarma. Eso es una <b>respuesta automática</b> (<i>automated response</i> o <i>auto-remediation</i>).</p><p>Las respuestas automáticas se ordenan de menos a más riesgo:</p><ol class="steps"><li><span><b>Juntar pruebas</b>: el NMS corre los pasos de diagnóstico del runbook y pega los resultados en el ticket. Cuando Daniela abre la alarma, ya sabe que los dos routers del core no llegan a la <code>AGR-SUR-1</code>. No cambia nada en la red, así que casi no tiene riesgo.</span></li><li><span><b>Avisar y registrar</b>: abrir el ticket (capítulo 11), notificar a la guardia (capítulo 8), avisar al centro de atención con la plantilla del runbook.</span></li><li><span><b>Arreglos acotados</b>: reiniciar un proceso trabado en un servidor, limpiar un disco que se llenó de registros, volver a pedir un dato. Son cambios chicos, reversibles y con un efecto conocido.</span></li><li><span><b>Cambios en la red</b>: mover tráfico a otra ruta, apagar un puerto que sube y baja, reiniciar una tarjeta. Aquí el riesgo es real: una respuesta automática equivocada, repetida en cien equipos, puede hacer más daño que la falla.</span></li></ol></div><figure class="fig fig-flujo" id="13-diagrama-4"><div class="lienzo"><svg viewBox="0 0 960 520" style="min-width:760px" role="img" aria-label="Una respuesta automática con freno. Participantes: el NMS, el motor de automatización, la red y el NOC. Uno, se activa la alarma central Sur aislada. Dos, el NMS dispara el runbook automático. Tres, el motor hace ping desde CORE-1 y CORE-2 y consulta el RADIUS; cuatro, recibe los resultados y cinco los pega en el ticket. Seis, para el paso que cambiaría la red, el motor no actúa: propone la acción y siete espera la aprobación de una persona del NOC. A la derecha, la regla: juntar pruebas y avisar, sola; cambiar la red, con permiso.">
+  <defs>
+    <marker id="n134-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n134-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n134-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+  </defs>
+  <g class="t t-b" text-anchor="middle">
+    <rect x="20" y="14" width="150" height="50" rx="10" class="c-red"/><text x="95" y="44">NMS</text>
+    <rect x="210" y="14" width="190" height="50" rx="10" class="c-apl"/><text x="305" y="44">Motor de automatización</text>
+    <rect x="440" y="14" width="150" height="50" rx="10" class="caja"/><text x="515" y="36">Red</text><text x="515" y="54" class="t-s t-m" style="font-weight:400">CORE-1, CORE-2, RADIUS</text>
+    <rect x="630" y="14" width="140" height="50" rx="10" class="caja"/><text x="700" y="44">NOC</text>
+  </g>
+  <g><line x1="95" y1="64" x2="95" y2="480" class="vida"/><line x1="305" y1="64" x2="305" y2="480" class="vida"/><line x1="515" y1="64" x2="515" y2="480" class="vida"/><line x1="700" y1="64" x2="700" y2="480" class="vida"/></g>
+  <g class="t t-s">
+    <rect x="81" y="84" width="28" height="30" rx="4" class="c-red"/>
+    <text x="117" y="104">① alarma: central Sur aislada</text>
+    <path d="M95 140H303" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n134-fl-apl)"/>
+    <text x="104" y="134">② dispara el runbook</text>
+    <path d="M305 180H513" class="ln s-red" style="stroke-width:2" marker-end="url(#n134-fl-red)"/>
+    <text x="314" y="174">③ ping desde los dos core,</text>
+    <text x="314" y="196" class="t-m">consulta al RADIUS</text>
+    <path d="M515 222H307" class="ln s-red ln-d" style="stroke-width:2" marker-end="url(#n134-fl-red)"/>
+    <text x="330" y="240">④ sin respuesta · sin registros</text>
+    <path d="M305 272H698" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n134-fl-apl)"/>
+    <text x="314" y="266">⑤ resultados pegados en el ticket</text>
+    <rect x="291" y="296" width="28" height="70" rx="4" class="c-apl" style="fill-opacity:.5"/>
+    <text x="283" y="316" text-anchor="end">⑥ el paso siguiente</text>
+    <text x="283" y="332" text-anchor="end">cambiaría la red:</text>
+    <text x="283" y="348" text-anchor="end" class="t-b">solo propone</text>
+    <path d="M305 390H698" class="ln" style="stroke-width:2" marker-end="url(#n134-fl)"/>
+    <text x="314" y="384">«¿aplico la acción? sí / no»</text>
+    <path d="M700 430H307" class="ln ln-d" style="stroke-width:2" marker-end="url(#n134-fl)"/>
+    <text x="330" y="450">⑦ una persona decide</text>
+  </g>
+  <rect x="800" y="120" width="150" height="250" rx="10" class="d-sis" style="fill-opacity:.4"/>
+  <g class="t t-s">
+    <text x="812" y="144" class="t-b">La regla</text>
+    <text x="812" y="170">juntar pruebas:</text><text x="812" y="186" class="t-b k-enl">sola</text>
+    <text x="812" y="214">avisar y abrir</text><text x="812" y="230">ticket:</text><text x="812" y="246" class="t-b k-enl">sola</text>
+    <text x="812" y="274">cambiar la red:</text><text x="812" y="290" class="t-b k-warm">con permiso</text>
+    <text x="812" y="320" class="t-m">con límite por hora</text><text x="812" y="336" class="t-m">y registro de cada</text><text x="812" y="352" class="t-m">acción</text>
+  </g>
+</svg></div><figcaption><b>Una respuesta automática con freno.</b> Cuatro participantes: el NMS, el motor de automatización, la red y el NOC; el tiempo corre hacia abajo. ① Se activa la alarma «central Sur aislada». ② El NMS dispara el runbook automático. ③ El motor hace ping desde <code>CORE-1</code> y <code>CORE-2</code> y consulta el RADIUS, ④ recibe los resultados y ⑤ los pega en el ticket. ⑥ Para el paso que cambiaría la red, el motor no actúa: propone la acción y ⑦ espera la aprobación de una persona del NOC. A la derecha, una regla en un recuadro: juntar pruebas y avisar, sola; cambiar la red, con permiso.</figcaption></figure><div class="prose"><p>Por eso las respuestas automáticas llevan <b>frenos</b>: un límite de cuántas veces pueden actuar por hora, un modo «proponer» antes del modo «hacer», un registro de cada acción y una forma rápida de apagarlas. Un buen camino es empezar por los niveles 1 y 2, que ahorran minutos todas las noches sin riesgo, y subir de nivel solo con lo que ya se probó muchas veces a mano.</p><p>El paso siguiente, en el que el sistema detecta, decide y actúa sobre la red y los servicios sin una persona en el medio, se llama <b>lazo cerrado</b> (<i>closed loop</i>). No es del NMS: necesita el modelo de servicios y el control de la configuración, que son del OSS. Está en el capítulo <a href="https://aaramirez.github.io/oss/12-hacia-la-red-autonoma.html" target="_blank" rel="noopener">Hacia la red autónoma</a> del curso OSS.</p></div></section>
+<section><h2>Integración por APIs con el OSS, el ACS y la mesa de tickets</h2><div class="prose"><p>El NMS no trabaja solo. Le pide datos a otros sistemas y les manda los suyos, casi siempre por <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación de aplicaciones), la puerta que un programa ofrece para que otros le pidan cosas. Hay dos formas de usarla. En una, el NMS <b>pregunta</b> cada cierto tiempo («¿hay equipos nuevos en el inventario?»). En la otra, el NMS <b>avisa</b> apenas pasa algo, llamando a una dirección que el otro sistema le dio: eso se llama <b>webhook</b> (gancho web), y es la forma en que salen los tickets y las notificaciones.</p><p>Las integraciones típicas del NMS de un operador de fibra:</p><ul><li><b>Con el OSS</b>: el NMS lee del inventario qué equipos existen, de qué depende cada uno y qué servicios y clientes cuelgan de él. Con eso la correlación sabe a cuántos clientes afecta una alarma (capítulo 7). En sentido contrario, le manda al OSS las alarmas para que calcule el impacto en los servicios. En telecomunicaciones, el TM Forum define una API estándar para pasar alarmas entre sistemas, la <b>TMF642</b>. El modelo de servicio y el análisis de impacto están en el capítulo <a href="https://aaramirez.github.io/oss/10-gestion-de-servicio.html" target="_blank" rel="noopener">Gestión de servicio</a> del curso OSS.</li><li><b>Con el ACS</b>: el <b>ACS</b> (<i>Auto Configuration Server</i>, servidor de autoconfiguración) gestiona los equipos de las casas y sabe cosas que la OLT no ve, como el Wi-Fi o el estado de cada dispositivo. El NMS puede pedirle esos datos cuando una alarma toca a un cliente, o el ACS puede avisarle cuando miles de equipos dejan de reportarse a la vez. Cómo se recolectan esos datos es tema del curso <a href="https://aaramirez.github.io/gestion-remota-de-equipos/temario.html" target="_blank" rel="noopener">Gestión remota de equipos</a>.</li><li><b>Con la mesa de tickets</b>: abrir, actualizar y resolver tickets desde las alarmas, y guardar el número del ticket junto a la alarma (capítulo 11).</li><li><b>Con las guardias y el chat</b>: mandar cada alarma al sistema de notificaciones y recibir de vuelta el reconocimiento (capítulo 8).</li></ul></div><figure class="fig fig-esquema" id="13-diagrama-5"><div class="lienzo"><svg viewBox="0 0 960 480" style="min-width:740px" role="img" aria-label="El NMS y sus vecinos. En el centro, el NMS. A su alrededor, cuatro sistemas: el OSS, que le da inventario y dependencias y recibe alarmas con la API TMF642 como estándar; el ACS, que le da datos del equipo de la casa; la mesa de tickets, que recibe pedidos de ticket por webhook y devuelve el número; y el sistema de guardias, que recibe alarmas y devuelve reconocimientos. Las flechas continuas son avisos que el NMS manda apenas pasa algo; las punteadas, consultas que hace cada cierto tiempo. Abajo, el monitoreo externo, que solo recibe el latido.">
+  <defs>
+    <marker id="n135-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n135-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+  <rect x="380" y="180" width="200" height="90" rx="14" class="c-red"/>
+  <text x="480" y="216" text-anchor="middle" class="t t-b">NMS</text>
+  <text x="480" y="238" text-anchor="middle" class="t t-s">alarmas, métricas,</text>
+  <text x="480" y="254" text-anchor="middle" class="t t-s">correlación</text>
+
+  <g class="t">
+    <rect x="30" y="40" width="240" height="80" rx="10" class="d-sis"/>
+    <text x="46" y="66" class="t-b">OSS</text><text x="46" y="86" class="t-s">inventario, dependencias,</text><text x="46" y="102" class="t-s">servicios y clientes</text>
+    <rect x="690" y="40" width="240" height="80" rx="10" class="c-apl"/>
+    <text x="706" y="66" class="t-b">Mesa de tickets</text><text x="706" y="86" class="t-s">abre, actualiza y resuelve</text><text x="706" y="102" class="t-s">(capítulo 11)</text>
+    <rect x="30" y="320" width="240" height="80" rx="10" class="d-casa"/>
+    <text x="46" y="346" class="t-b">ACS</text><text x="46" y="366" class="t-s">datos del equipo de la casa:</text><text x="46" y="382" class="t-s">Wi-Fi, dispositivos, reportes</text>
+    <rect x="690" y="320" width="240" height="80" rx="10" class="caja"/>
+    <text x="706" y="346" class="t-b">Guardias y chat</text><text x="706" y="366" class="t-s">notifica y escala</text><text x="706" y="382" class="t-s">(capítulo 8)</text>
+  </g>
+  <g class="t t-s">
+    <path d="M272 90C340 90 360 150 400 178" class="ln ln-d" style="stroke-width:1.8" marker-end="url(#n135-fl)"/>
+    <text x="300" y="120" class="t-m">inventario (consulta)</text>
+    <path d="M390 190C340 170 300 140 274 112" class="ln s-apl" style="stroke-width:2" marker-end="url(#n135-fl-apl)"/>
+    <text x="150" y="150" class="k-apl">alarmas · TMF642</text>
+    <path d="M560 178C620 140 640 100 688 92" class="ln s-apl" style="stroke-width:2" marker-end="url(#n135-fl-apl)"/>
+    <text x="520" y="70" class="k-apl">webhook: crear ticket</text>
+    <path d="M688 110C640 130 620 170 580 196" class="ln ln-d" style="stroke-width:1.8" marker-end="url(#n135-fl)"/>
+    <text x="640" y="172" class="t-m">número</text>
+    <path d="M272 352C340 352 360 300 404 272" class="ln ln-d" style="stroke-width:1.8" marker-end="url(#n135-fl)"/>
+    <text x="300" y="318" class="t-m">datos del cliente</text>
+    <path d="M560 272C620 310 640 350 688 356" class="ln s-apl" style="stroke-width:2" marker-end="url(#n135-fl-apl)"/>
+    <text x="606" y="300" class="k-apl">alarma</text>
+    <path d="M688 376C640 380 600 330 560 282" class="ln ln-d" style="stroke-width:1.8" marker-end="url(#n135-fl)"/>
+    <text x="700" y="420" class="t-m">↖ devuelve el reconocimiento</text>
+  </g>
+  <rect x="380" y="410" width="200" height="50" rx="10" class="d-inet"/>
+  <text x="480" y="440" text-anchor="middle" class="t t-b">Monitoreo externo</text>
+  <path d="M480 272V408" class="ln s-apl" style="stroke-width:2" marker-end="url(#n135-fl-apl)"/>
+  <text x="488" y="350" class="t t-s">latido</text>
+  <text x="480" y="24" text-anchor="middle" class="t t-s t-m">Continuas: avisos que el NMS manda apenas pasa algo. Punteadas: consultas o respuestas.</text>
+</svg></div><figcaption><b>El NMS y sus vecinos.</b> En el centro, el NMS. A su alrededor, cuatro sistemas unidos por flechas con el nombre de lo que viaja: el OSS (le da inventario y dependencias; recibe alarmas, con la API TMF642 como estándar), el ACS (le da datos del equipo de la casa), la mesa de tickets (recibe pedidos de ticket por webhook y devuelve el número) y el sistema de guardias (recibe alarmas y devuelve reconocimientos). Las flechas continuas son avisos que el NMS manda apenas pasa algo; las punteadas, consultas que hace cada cierto tiempo. Abajo, el monitoreo externo, que solo recibe el latido.</figcaption></figure><div class="prose"><p>Una regla de oro para todas: <b>cada dato tiene un dueño</b>. El inventario oficial es del OSS; el NMS lo copia y lo usa, pero si encuentra un equipo que el inventario no tiene, no lo agrega por su cuenta: avisa, para que se corrija en el OSS. Si cada sistema corrige a los otros a su manera, en un año nadie sabe cuál es el dato verdadero.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Levanta tu propio NMS y mira cómo alarma</h3></div><p>Vas a correr <b>Zabbix</b> en tu computadora con <b>Docker</b> (una herramienta que ejecuta programas empaquetados en contenedores, sin instalarlos en el sistema), agregarle el agente SNMP simulado del capítulo 3 y ver la alarma cuando el agente deja de responder. Necesitas <b>Docker Desktop</b> en Windows o macOS, o Docker en Linux, y <b>Python 3</b>. Todo corre en tu computadora y no toca ninguna red ajena. Si hiciste la práctica del capítulo 3, ya tienes el simulador: usa el mismo.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell, con Docker Desktop)</p><div class="cmd-l"><code>docker network create zabbix-net</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>docker run --name postgres-server -e POSTGRES_USER=zabbix -e POSTGRES_PASSWORD=zabbix_pwd -e POSTGRES_DB=zabbix --network zabbix-net -d postgres:16</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>docker run --name zabbix-server -e DB_SERVER_HOST=postgres-server -e POSTGRES_USER=zabbix -e POSTGRES_PASSWORD=zabbix_pwd -e POSTGRES_DB=zabbix --add-host=host.docker.internal:host-gateway --network zabbix-net --init -d zabbix/zabbix-server-pgsql:alpine-7.0-latest</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>docker run --name zabbix-web -e ZBX_SERVER_HOST=zabbix-server -e DB_SERVER_HOST=postgres-server -e POSTGRES_USER=zabbix -e POSTGRES_PASSWORD=zabbix_pwd -e POSTGRES_DB=zabbix -e PHP_TZ=America/Bogota --network zabbix-net -p 8080:8080 -d zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>py -m venv snmp-env</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmp-env\Scripts\pip install snmpsim pysmi</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmp-env\Scripts\snmpsim-command-responder --agent-udpv4-endpoint=0.0.0.0:1161</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>docker network create zabbix-net</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>docker run --name postgres-server -e POSTGRES_USER=zabbix -e POSTGRES_PASSWORD=zabbix_pwd -e POSTGRES_DB=zabbix --network zabbix-net -d postgres:16</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>docker run --name zabbix-server -e DB_SERVER_HOST=postgres-server -e POSTGRES_USER=zabbix -e POSTGRES_PASSWORD=zabbix_pwd -e POSTGRES_DB=zabbix --add-host=host.docker.internal:host-gateway --network zabbix-net --init -d zabbix/zabbix-server-pgsql:alpine-7.0-latest</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>docker run --name zabbix-web -e ZBX_SERVER_HOST=zabbix-server -e DB_SERVER_HOST=postgres-server -e POSTGRES_USER=zabbix -e POSTGRES_PASSWORD=zabbix_pwd -e POSTGRES_DB=zabbix -e PHP_TZ=America/Bogota --network zabbix-net -p 8080:8080 -d zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 -m venv snmp-env</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmp-env/bin/pip install snmpsim pysmi</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmp-env/bin/snmpsim-command-responder --agent-udpv4-endpoint=0.0.0.0:1161</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Espera uno o dos minutos a que el servidor cree su base de datos (<code>docker logs zabbix-server</code> dice cuándo terminó). El último comando deja corriendo el simulador en esa terminal; la primera vez tarda unos segundos en indexar sus datos.</span></li><li><span>Abre <code>http://localhost:8080</code> y entra con el usuario <code>Admin</code> y la clave <code>zabbix</code>, la de fábrica de la imagen.</span></li><li><span>En <i>Data collection</i> → <i>Hosts</i> → <i>Create host</i>, crea un equipo llamado <code>simulado</code>, con la plantilla <i>Generic by SNMP</i> y una interfaz SNMP con la dirección <code>host.docker.internal</code>, el puerto <code>1161</code> y SNMPv2. Deja la comunidad que propone Zabbix, la macro <code>{$SNMP_COMMUNITY}</code>, que vale <code>public</code> de fábrica: la misma del simulador.</span></li><li><span>Espera unos minutos y mira <i>Monitoring</i> → <i>Latest data</i>: aparecen los valores que el simulador responde, como la descripción del equipo y su tiempo encendido.</span></li><li><span>En el equipo, abre <i>Triggers</i> → <i>Create trigger</i> y usa el constructor de la expresión: elige un ítem numérico, la función <code>last()</code> y un límite que el valor actual ya supere. Guarda y mira <i>Monitoring</i> → <i>Problems</i>.</span></li><li><span>Detén el simulador con Ctrl+C y espera unos cinco minutos.</span></li><li><span>Al terminar, borra todo con <code>docker rm -f zabbix-web zabbix-server postgres-server</code> y <code>docker network rm zabbix-net</code>.</span></li></ol><p><b>Qué observar:</b> el equipo pasa de gris a verde cuando Zabbix logra la primera lectura SNMP: es el descubrimiento más simple. En <i>Latest data</i> cada fila es una métrica con su último valor y su hora: es lo que el colector manda a la base. Tu disparador aparece en <i>Problems</i> apenas el valor cruza el límite, con su severidad y su hora. Cuando detienes el simulador, aparece otro problema, el de la plantilla, que avisa que no hay datos SNMP: es la alarma de «equipo que no responde» del capítulo 6. Aquí todo corre en un solo servidor, sin colectores ni alta disponibilidad; en una red real, cada una de esas piezas es una decisión de este capítulo. Las versiones de las imágenes cambian; si un nombre de menú no coincide, la documentación de Zabbix 7.0 tiene el mismo recorrido con capturas.</p></div></section>
+<section><h2>Costos y riesgos de cada camino</h2><div class="prose"><p>Elegir una plataforma es elegir qué costos y qué riesgos se aceptan. El precio de la licencia es lo más visible y casi nunca lo más grande. El <b>costo total</b> de un NMS durante cinco años suma, además de la licencia:</p><ul><li><b>Hardware o nube</b>: los servidores centrales, los colectores, el disco para la historia y su respaldo.</li><li><b>Personas</b>: quién lo instala, lo actualiza, agrega los modelos de equipos nuevos, escribe las reglas y arregla las integraciones. En el código abierto, este es el costo principal.</li><li><b>Soporte</b>: el contrato con el proveedor, o con una empresa que da soporte al software libre.</li><li><b>Migración</b>: cambiar de NMS es caro. Las plantillas, las reglas, las integraciones y la historia no se mudan solas. Por eso la primera elección pesa durante años.</li></ul><p>Y cada camino trae su riesgo principal:</p><ul><li><b>Código abierto</b>: que el conocimiento quede en dos personas. Si se van, nadie sabe por qué una regla está escrita así. La defensa es documentar y tener el NMS mismo bajo control de versiones: plantillas, reglas y tableros guardados como archivos.</li><li><b>Comercial</b>: quedar atado al proveedor, a su ritmo de mejoras y a su precio en la renovación. La defensa es exigir APIs abiertas y la posibilidad de exportar los datos.</li><li><b>Software como servicio</b>: los datos de la red viven afuera y la red de gestión tiene que salir a Internet, con lo que eso implica para la seguridad. Y si se corta el enlace del operador hacia la nube, el NMS queda del otro lado.</li></ul><p>Un riesgo es común a todos: <b>subestimar el NMS como sistema</b>. Un operador que dedica meses a elegir la herramienta y una tarde a decidir dónde corre, cómo se duplica y quién lo vigila, tiene un NMS que funcionará muy bien hasta la primera noche difícil.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región tenía su NMS en un solo servidor del centro de datos, con su base en el mismo disco. Una madrugada, una tormenta de eventos por un corte llenó el disco con registros y el NMS se detuvo. La pantalla quedó congelada en verde durante casi una hora, hasta que el centro de atención llamó al NOC por la cantidad de reclamos. En el análisis posterior se decidieron tres cambios: separar la base en otro disco con alarma de espacio, poner un segundo servidor en espera y contratar un servicio externo que esperara el latido del NMS cada minuto. El último fue el más barato y, según el propio equipo, el que más tranquilidad dio.</p></div><div class="ml"><b>En la práctica</b><p>Si te toca participar en la elección de un NMS, pide la cuenta de valores por segundo y de almacenamiento antes de mirar pantallas: muchas comparaciones se definen ahí. Si trabajas en el NOC, pregunta cuál es el plan B si el NMS se cae y qué te avisa si eso pasa: si la respuesta es «nada», es la primera mejora. Si trabajas en sistemas, trata al NMS como lo que es, un sistema crítico, con sus copias de respaldo, sus actualizaciones probadas y su propio monitoreo. Y si estás en finanzas o en compras, mira el costo de las personas que lo operan, no solo el de la licencia.</p></div><div class="prose"><p>Lo que te llevas de este capítulo cabe en una frase: <b>el monitoreo es un sistema crítico más: se dimensiona, se duplica y se vigila desde afuera.</b> Se dimensiona con la cuenta de valores por segundo y de disco, pensando en la tormenta y no en el promedio. Se duplica para que la caída de un servidor no deje al NOC ciego. Y se vigila desde afuera, porque el único sistema que no puede avisar que se cayó es el que se cayó. Con eso termina el curso: de la torre de control del capítulo 1 a la torre que también tiene quien la mire.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué Fibra Ejemplo pone un colector en cada central en vez de preguntar todo desde el centro de datos?</summary><p>Para repartir la carga, para que el sondeo no cruce la troncal y para que, si la troncal se corta, el colector siga midiendo y guarde los datos hasta que vuelva el enlace.</p></details><details><summary>Con 250 equipos, 400 métricas cada uno y sondeo cada minuto, ¿cuántos valores por segundo entran?</summary><p>250 × 400 ÷ 60 ≈ 1.670 valores por segundo.</p></details><details><summary>¿Por qué una base de series de tiempo ocupa mucho menos disco que una relacional para los mismos datos?</summary><p>Porque comprime: guarda cuánto cambió cada número respecto del anterior, con 1 a 2 bytes por valor, frente a unos 90 bytes por valor en una relacional.</p></details><details><summary>¿Qué es el latido hacia afuera y por qué no basta con la alta disponibilidad?</summary><p>Es una señal periódica de «sigo vivo» que el NMS manda a un servicio externo, que avisa si deja de llegar. La alta disponibilidad cubre la caída de un servidor, pero no una falla de todo el centro de datos, de la red o de la cadena de avisos; el latido sí la detecta, porque viene de afuera.</p></details><details><summary>¿Por qué el NMS no veía la central Sur el miércoles aunque no se había caído?</summary><p>Porque la red de gestión de la central viajaba por la misma troncal que se cortó: el colector y los equipos de la central quedaron aislados del NMS.</p></details><details><summary>¿Qué respuestas automáticas conviene implementar primero y por qué?</summary><p>Las que juntan pruebas y avisan (ping, consultas, ticket, notificaciones), porque ahorran minutos sin cambiar la red. Los cambios en la red van después, con frenos y aprobación.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué obliga la licencia AGPL a quien modifica un programa y lo ofrece como servicio por la red, y por qué la eligieron varios proyectos de monitoreo?<small>Pista: busca «AGPLv3 network use clause».</small></li><li>¿Cómo comprime Prometheus las series de tiempo y de dónde viene la técnica que usa?<small>Pista: busca «Gorilla time series compression».</small></li><li>¿Qué es un quórum y por qué los clústeres de alta disponibilidad suelen tener un número impar de nodos?<small>Pista: busca «split brain quorum cluster».</small></li><li>¿Qué es la monitorización sintética y en qué se diferencia de la monitorización de usuarios reales?<small>Pista: busca «synthetic monitoring vs real user monitoring».</small></li><li>¿Qué es la observabilidad y en qué se diferencia del monitoreo clásico de métricas y alarmas?<small>Pista: busca «observability vs monitoring».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://aaramirez.github.io/telco/29-las-plataformas-de-gestion-en-la-practica.html" target="_blank" rel="noopener">Las plataformas de gestión en la práctica, capítulo 29 de Cómo funciona un telco <small>lectura</small></a><a class="vid" href="https://www.zabbix.com/documentation/7.0/en/manual/installation/containers" target="_blank" rel="noopener">Zabbix con contenedores (documentación de Zabbix 7.0, inglés) <small>referencia</small></a><a class="vid" href="https://www.zabbix.com/documentation/7.0/en/manual/distributed_monitoring/proxies" target="_blank" rel="noopener">Proxies de Zabbix: monitoreo distribuido (inglés) <small>referencia</small></a><a class="vid" href="https://www.zabbix.com/documentation/current/en/manual/concepts/server/ha" target="_blank" rel="noopener">Alta disponibilidad del servidor Zabbix (inglés) <small>referencia</small></a><a class="vid" href="https://docs.librenms.org/Extensions/Distributed-Poller/" target="_blank" rel="noopener">Sondeo distribuido en LibreNMS (inglés) <small>referencia</small></a><a class="vid" href="https://prometheus.io/docs/prometheus/latest/storage/" target="_blank" rel="noopener">Almacenamiento de Prometheus (inglés) <small>referencia</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const IE=[10,30,60,120,300],IEL=['10 s','30 s','1 min','2 min','5 min'];
+  const IO=[60,300,900,1800,3600],IOL=['1 min','5 min','15 min','30 min','1 h'];
+  const CAP=1500, DISCO=2e12;
+  let rel=true;
+  const f=(x,d)=>{const p=Math.pow(10,d||0);const r=Math.round(x*p)/p;const [e,c]=String(r).split('.');return e.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(c?','+c:'');};
+  const by=b=>b>=1e12?f(b/1e12,1)+' TB':b>=1e9?f(b/1e9,1)+' GB':f(b/1e6,0)+' MB';
+  function calc(){
+    const E=+$('#n13a-e').value,M=+$('#n13a-m').value,I=IE[+$('#n13a-i').value],O=+$('#n13a-o').value,D=+$('#n13a-d').value,J=IO[+$('#n13a-j').value],H=+$('#n13a-h').value;
+    $('#n13a-ev').textContent=f(E);$('#n13a-mv').textContent=f(M);$('#n13a-iv').textContent=IEL[+$('#n13a-i').value];
+    $('#n13a-ov').textContent=f(O);$('#n13a-dv').textContent=D;$('#n13a-jv').textContent=IOL[+$('#n13a-j').value];$('#n13a-hv').textContent=H;
+    [0,1].forEach(k=>$('#n13a-b'+k).setAttribute('aria-pressed',(k===0)===rel?'true':'false'));
+    const ve=E*M/I, vo=O*D/J, v=ve+vo, B=rel?90:1.5, dia=v*86400, disco=dia*H*B, col=Math.max(1,Math.ceil(v/CAP));
+    // barras
+    const W=480,X=110,mx=Math.max(v,5000);
+    let s='<text x="4" y="16" class="tm">valores por segundo</text>';
+    s+='<rect x="'+X+'" y="26" width="'+W+'" height="26" rx="4" class="bg"/>';
+    s+='<rect x="'+X+'" y="26" width="'+(ve/mx*W)+'" height="26" class="eq"/><rect x="'+(X+ve/mx*W)+'" y="26" width="'+(vo/mx*W)+'" height="26" class="on"/>';
+    s+='<text x="4" y="44" class="tx">'+f(v)+'/s</text>';
+    s+='<text x="'+X+'" y="70" class="tm"><tspan style="fill:var(--c-red)">■</tspan> equipos '+f(ve)+'/s · <tspan style="fill:var(--c-enl)">■</tspan> ONT '+f(vo)+'/s</text>';
+    const md=Math.max(disco,DISCO*1.2);
+    s+='<text x="4" y="100" class="tm">disco para '+H+' días de detalle</text>';
+    s+='<rect x="'+X+'" y="110" width="'+W+'" height="26" rx="4" class="bg"/>';
+    s+='<rect x="'+X+'" y="110" width="'+Math.max(2,disco/md*W)+'" height="26" rx="4" class="'+(rel?'eq':'on')+'"/>';
+    s+='<text x="4" y="128" class="tx">'+by(disco)+'</text>';
+    const xr=X+DISCO/md*W;s+='<line x1="'+xr+'" y1="104" x2="'+xr+'" y2="142" class="ref"/><text x="'+(xr-4)+'" y="158" text-anchor="end" class="reft">un disco de 2 TB</text>';
+    $('#n13a-svg').innerHTML=s;
+    let h='<span class="big">'+f(v)+' valores por segundo · '+f(dia/1e6,0)+' millones al día</span>';
+    h+='<span>Colectores por carga: '+col+' (a '+f(CAP)+' valores por segundo cada uno). Fibra Ejemplo pone igual uno por central, ocho, para aguantar los cortes.</span>';
+    h+='<span>Historia detallada: '+by(disco)+' en '+(rel?'una base relacional':'una base de series de tiempo')+'.'+(disco>DISCO?' Más que un disco de 2 TB: hay que acortar la historia, pasar a tendencias o cambiar de base.':'')+'</span>';
+    if(vo>ve*2)h+='<span class="warn">Las ONT pesan más que los equipos de red: leerlas seguido es lo que más multiplica la carga.</span>';
+    if(col>8)h+='<span class="warn">Con esta carga no alcanzan ocho colectores: habría que poner más de uno en las centrales grandes.</span>';
+    $('#n13a-out').innerHTML=h;
+  }
+  ['#n13a-e','#n13a-m','#n13a-i','#n13a-o','#n13a-d','#n13a-j','#n13a-h'].forEach(q=>$(q).addEventListener('input',calc));
+  $('#n13a-b0').addEventListener('click',()=>{rel=true;calc();});$('#n13a-b1').addEventListener('click',()=>{rel=false;calc();});
+  calc();
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const CORTE=14, VUELVE=221, FIN=240;
+  const hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  function calc(){
+    const C=$('#n13b-c').checked,H=$('#n13b-h').checked,L=$('#n13b-l').checked,B=$('#n13b-b').checked;
+    let caeIni=null,caeFin=null,seEntera=15,como='la alarma raíz del NMS';
+    if(C){
+      caeIni=15;
+      if(H){caeFin=17;seEntera=17;como='la alarma raíz, después de que el segundo servidor tomó el lugar del primero';}
+      else if(L){caeFin=75;seEntera=27;como='el aviso del latido a las 00:17 y diez minutos de revisión a mano';}
+      else{caeFin=100;seEntera=45;como='la llamada del centro de atención por los reclamos';}
+    }
+    const ciego=C?caeFin-caeIni:0;
+    // datos perdidos (minutos de datos de central): sin memoria local se pierde lo que el NMS no recibió
+    const perdTodas=B?0:ciego*7, perdSur=B?0:(VUELVE-CORTE);
+    const X=m=>112+m/FIN*510;
+    let s='<line x1="112" y1="186" x2="620" y2="186" class="eje"/>';
+    [0,60,120,180,240].forEach(m=>{s+='<text x="'+X(m)+'" y="202" text-anchor="middle" class="tm">'+hh(m)+'</text>';});
+    // fila NMS
+    s+='<text x="4" y="34" class="tx">NMS central</text><rect x="112" y="22" width="510" height="18" class="up"/>';
+    if(C)s+='<rect x="'+X(caeIni)+'" y="22" width="'+Math.max(3,X(caeFin)-X(caeIni))+'" height="18" class="down"/>';
+    // fila Sur
+    s+='<text x="4" y="74" class="tx">Visión de Sur</text><rect x="112" y="62" width="510" height="18" class="up"/><rect x="'+X(CORTE)+'" y="62" width="'+(X(VUELVE)-X(CORTE))+'" height="18" class="'+(B?'buf':'gap')+'"/>';
+    s+='<text x="'+(X(CORTE)+6)+'" y="75" class="tx">'+(B?'aislada: el colector guarda':'aislada: datos perdidos')+'</text>';
+    // fila datos otras centrales
+    s+='<text x="4" y="114" class="tx">Otras centrales</text><rect x="112" y="102" width="510" height="18" class="up"/>';
+    if(C&&ciego>0)s+='<rect x="'+X(caeIni)+'" y="102" width="'+Math.max(3,X(caeFin)-X(caeIni))+'" height="18" class="'+(B?'buf':'gap')+'"/>';
+    // fila NOC
+    s+='<text x="4" y="154" class="tx">El NOC sabe</text><rect x="112" y="142" width="510" height="18" class="bg"/>';
+    s+='<rect x="'+X(CORTE)+'" y="142" width="'+(X(seEntera)-X(CORTE))+'" height="18" class="down"/><circle cx="'+X(seEntera)+'" cy="151" r="6" class="mk"/>';
+    s+='<text x="'+(X(seEntera)+10)+'" y="156" class="tx">se entera a las '+hh(seEntera)+'</text>';
+    $('#n13b-svg').innerHTML=s;
+    let h='<span class="'+(seEntera-CORTE>5?'warn':'big')+'">El NOC se entera del corte a las '+hh(seEntera)+': '+(seEntera-CORTE)+' min después, por '+como+'.</span>';
+    h+='<span>Minutos con el NMS caído: '+ciego+(C&&!H&&!L?'. Mientras tanto la pantalla quedó congelada en verde: nadie sabía que estaba ciego.':'.')+'</span>';
+    h+='<span>Datos perdidos para el análisis del viernes: '+(perdTodas+perdSur===0?'ninguno: los colectores reenviaron lo guardado.':(perdSur+' min de la central Sur'+(perdTodas?' y '+ciego+' min de las otras siete centrales':'')+'.'))+'</span>';
+    if(C&&H&&!L)h+='<span>La alta disponibilidad cubrió esta caída, pero si se cae todo el centro de datos o la cadena de avisos, nada avisaría: falta algo que mire desde afuera.</span>';
+    if(C&&!H&&L)h+='<span>El latido no evita la caída, pero convierte un silencio engañoso en una llamada a los dos minutos.</span>';
+    $('#n13b-out').innerHTML=h;
+  }
+  ['#n13b-c','#n13b-h','#n13b-l','#n13b-b'].forEach(q=>$(q).addEventListener('change',calc));
+  calc();
+})();
+</script>
+</body>
+</html>

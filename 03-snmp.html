@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SNMP · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="snmp">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 03 DE 13</span><h1>SNMP a fondo: preguntar, contar y recibir avisos</h1><p class="lede">Casi todo lo que un NMS sabe de un equipo lo sabe porque se lo preguntó por SNMP, o porque el equipo se lo avisó por SNMP. Este capítulo abre el protocolo: el árbol donde vive cada dato, los contadores y su trampa, las consultas, los avisos, las versiones y lo que cuesta preguntar.</p></header>
+<section><div class="prose"><p>Lunes, 21:40. En el capítulo 1 viste cómo el enlace de subida de la <code>OLT-NORTE-3</code> hacia el <code>AGR-NORTE-1</code> llegaba al 96 % y la pantalla de Daniela se ponía naranja. El número que disparó todo, 9,6 <b>Gbps</b> (<i>gigabits per second</i>, gigabits por segundo), no lo mandó la OLT. La OLT no sabe cuánto tráfico tiene: solo sabe cuántos bytes pasaron por su puerto desde que se encendió. Alguien tuvo que preguntarle ese número dos veces, restar y dividir.</p><p>Ese alguien habló <b>SNMP</b> (<i>Simple Network Management Protocol</i>, protocolo simple de gestión de red). Es el protocolo más viejo y más usado para vigilar equipos: nació a fines de los años ochenta y hoy lo hablan routers, switches, OLT, servidores, impresoras y hasta los rectificadores de energía de una central. El curso general lo presentó en su <a href="https://aaramirez.github.io/telco/27-gestion-de-red.html" target="_blank" rel="noopener">capítulo 27, Gestión de red</a>: el gestor, el agente, la MIB y las operaciones básicas, con una primera consulta a un agente público. Aquí lo abrimos por dentro, con lo que hace falta para leer una consulta, entender un número raro en un gráfico o discutir con un fabricante por qué su equipo no contesta.</p></div></section>
+<section><h2>Gestor, agente y MIB: el inspector con su formulario</h2><div class="analogia"><b>Imagínalo así</b><p>Imagina un inspector que visita fábricas. Lleva un formulario impreso, igual para todas: «nombre de la fábrica», «cantidad de máquinas», «horas trabajadas desde la última visita». En cada fábrica hay un encargado que conoce las respuestas y las anota cuando el inspector pregunta. El formulario es el mismo en todo el país, así que el inspector puede comparar fábricas distintas. Y si algo grave pasa entre visita y visita, el encargado no espera: llama por teléfono a la oficina del inspector.</p></div><div class="prose"><p>SNMP tiene exactamente esas tres piezas:</p><ul><li>El <b>gestor</b> (<i>manager</i>) es el inspector: el programa que pregunta. En Fibra Ejemplo vive en los colectores del NMS, en el centro de datos.</li><li>El <b>agente</b> (<i>agent</i>) es el encargado: un programa pequeño dentro de cada equipo que contesta las preguntas y avisa cuando algo grave pasa.</li><li>La <b>MIB</b> (<i>Management Information Base</i>, base de información de gestión) es el formulario: la lista de todo lo que el agente sabe contestar, con el nombre de cada dato, su tipo y si se puede leer o también cambiar.</li></ul><p>Gestor y agente se hablan con mensajes cortos sobre <b>UDP</b> (<i>User Datagram Protocol</i>, protocolo de datagramas de usuario), que manda cada mensaje sin abrir una conexión y sin confirmar la entrega. El agente escucha las preguntas en el <b>puerto</b> 161; el gestor escucha los avisos en el 162. Que UDP no confirme fue una decisión a propósito: cuando la red está fallando, que es justo cuando más se necesita vigilarla, un mensaje suelto tiene más chances de pasar que una conversación que necesita varios intercambios. El precio es que una pregunta o una respuesta se puede perder, y el gestor tiene que reintentar.</p><p>En Fibra Ejemplo, todas esas preguntas viajan por la red de gestión, separada de la de los clientes, con direcciones <code>10.10.0.0/16</code>. Así, un enlace de clientes saturado como el del lunes no impide que el NMS siga preguntando.</p></div><figure class="fig fig-arquitectura" id="03-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="Gestor, agente y MIB. A la izquierda, en el centro de datos, el gestor: un colector del NMS. A la derecha, en la central Norte, la OLT-NORTE-3 con su agente SNMP y, dentro, la MIB como un formulario con renglones: nombre del equipo, tiempo encendido, bytes de cada puerto y potencia de cada ONT. Entre los dos, la red de gestión 10.10.0.0/16. Las preguntas van del gestor al puerto UDP 161 del agente y las respuestas vuelven; los avisos salen del agente hacia el puerto UDP 162 del gestor sin que nadie pregunte. El agente lee sus datos del propio equipo al contestar.">
+  <defs>
+    <marker id="n31-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n31-fl-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+  </defs>
+  <style>.n31-c{font-size:12px}</style>
+  <rect x="10" y="14" width="250" height="300" rx="14" class="d-sis" style="fill-opacity:.25"/>
+  <text x="24" y="36" class="t t-xs t-b k-sis">CENTRO DE DATOS</text>
+  <rect x="40" y="120" width="190" height="90" rx="12" class="c-apl" style="stroke-width:2"/>
+  <text x="135" y="152" text-anchor="middle" class="t t-b">Gestor</text>
+  <text x="135" y="172" text-anchor="middle" class="t n31-c">colector del NMS</text>
+  <text x="135" y="192" text-anchor="middle" class="t n31-c t-mono">escucha UDP 162</text>
+
+  <rect x="580" y="14" width="310" height="300" rx="14" class="d-oper" style="fill-opacity:.25"/>
+  <text x="594" y="36" class="t t-xs t-b k-oper">CENTRAL NORTE · OLT-NORTE-3</text>
+  <rect x="600" y="50" width="270" height="250" rx="12" class="caja"/>
+  <text x="735" y="76" text-anchor="middle" class="t t-b">Agente SNMP</text>
+  <text x="735" y="94" text-anchor="middle" class="t n31-c t-mono">escucha UDP 161</text>
+  <rect x="620" y="108" width="230" height="176" rx="8" class="c-enl" style="fill-opacity:.6"/>
+  <text x="634" y="128" class="t t-xs t-b k-enl">MIB · EL FORMULARIO</text>
+  <g class="t n31-c">
+    <text x="634" y="152">nombre ……………… OLT-NORTE-3</text>
+    <text x="634" y="176">tiempo encendido … 41 días</text>
+    <text x="634" y="200">bytes del puerto 1 … (contador)</text>
+    <text x="634" y="224">estado del puerto 1 … arriba</text>
+    <text x="634" y="248">potencia de la ONT 1 … −21,4</text>
+    <text x="634" y="272" class="t-m">… miles de renglones más</text>
+  </g>
+
+  <text x="420" y="70" text-anchor="middle" class="t t-xs t-b t-m">RED DE GESTIÓN · 10.10.0.0/16</text>
+  <line x1="300" y1="80" x2="540" y2="80" class="ln ln-d"/>
+  <text x="420" y="126" text-anchor="middle" class="t n31-c">① pregunta → UDP 161</text>
+  <line x1="232" y1="134" x2="596" y2="134" class="ln s-apl" style="stroke-width:2.4" marker-end="url(#n31-fl-apl)"/>
+  <text x="420" y="168" text-anchor="middle" class="t n31-c">② respuesta con el valor</text>
+  <line x1="598" y1="176" x2="234" y2="176" class="ln s-apl" style="stroke-width:2.4" marker-end="url(#n31-fl-apl)"/>
+  <text x="420" y="210" text-anchor="middle" class="t n31-c k-warm t-b">③ aviso (TRAP) → UDP 162</text>
+  <line x1="598" y1="218" x2="234" y2="218" class="ln s-warm" style="stroke-width:2.4" marker-end="url(#n31-fl-w)"/>
+  <text x="420" y="240" text-anchor="middle" class="t n31-c t-m">sin que nadie pregunte</text>
+
+  <text x="450" y="350" text-anchor="middle" class="t n31-c t-m">El agente no guarda historia: lee del equipo en el momento de contestar.</text>
+  <text x="450" y="370" text-anchor="middle" class="t n31-c t-m">La historia (cada lectura con su hora) la guarda el NMS.</text>
+</svg></div><figcaption><b>Gestor, agente y MIB.</b> A la izquierda, en el centro de datos, el gestor: un colector del NMS. A la derecha, en la central Norte, la <code>OLT-NORTE-3</code> con su agente SNMP y, dentro del agente, la MIB como un formulario con renglones: nombre, tiempo encendido, contadores de cada puerto, potencia de cada ONT. Entre los dos, la red de gestión. Las preguntas van del gestor al puerto UDP 161 del agente y sus respuestas vuelven; los avisos salen del agente hacia el puerto UDP 162 del gestor, sin que nadie pregunte. Abajo, una nota: el agente lee sus datos del propio equipo en el momento de contestar.</figcaption></figure></section>
+<section><h2>El árbol de identificadores (OID) y cómo se lee</h2><div class="prose"><p>Cada renglón del formulario tiene un número único llamado <b>OID</b> (<i>Object Identifier</i>, identificador de objeto). Los OID forman un árbol que es uno solo para todo el mundo, administrado como las direcciones postales: cada organización recibe una rama y reparte sus propias sub-ramas sin pedirle permiso a nadie.</p><p>Lee de izquierda a derecha el OID del contador de bytes que salen por un puerto, <code>1.3.6.1.2.1.31.1.1.1.10.1</code>:</p><div class="tbl"><table><thead><tr><th>Número</th><th>Nombre</th><th>Qué es</th></tr></thead><tbody><tr><td><code>1</code></td><td><code>iso</code></td><td>la organización internacional de normas</td></tr><tr><td><code>3</code></td><td><code>org</code></td><td>organizaciones reconocidas</td></tr><tr><td><code>6</code></td><td><code>dod</code></td><td>el Departamento de Defensa de EE. UU., donde nació Internet</td></tr><tr><td><code>1</code></td><td><code>internet</code></td><td>la rama de Internet</td></tr><tr><td><code>2</code></td><td><code>mgmt</code></td><td>gestión: lo que definen las normas</td></tr><tr><td><code>1</code></td><td><code>mib-2</code></td><td>la MIB estándar</td></tr><tr><td><code>31</code></td><td><code>ifMIB</code></td><td>el módulo de interfaces ampliado</td></tr><tr><td><code>1.1.1</code></td><td><code>ifXTable</code> → <code>ifXEntry</code></td><td>la tabla de interfaces y una fila genérica</td></tr><tr><td><code>10</code></td><td><code>ifHCOutOctets</code></td><td>la <b>columna</b>: bytes que salieron, en 64 bits</td></tr><tr><td><code>1</code></td><td>—</td><td>el <b>índice</b>: la interfaz número 1</td></tr></tbody></table></div><p>Las dos últimas partes son la clave para leer cualquier tabla. Todo lo que va antes del índice nombra <b>qué dato</b> (la columna); el índice dice <b>de cuál fila</b>. En la tabla de interfaces, el índice es el <b>ifIndex</b>, un número que el equipo le asigna a cada interfaz. En la <code>OLT-NORTE-3</code>, el 1 es el primer enlace de subida; otra OLT puede numerar distinto, y por eso el NMS siempre lee primero el nombre de cada índice antes de usarlo.</p><p>Cuando el dato no está en una tabla sino que es único, como el nombre del equipo, el índice es un <code>0</code>: <code>sysName.0</code>, que es <code>1.3.6.1.2.1.1.5.0</code>.</p><p>La otra rama importante es <code>1.3.6.1.4.1</code>, <code>enterprises</code>: debajo de ella, cada fabricante tiene su número, el <b>PEN</b> (<i>Private Enterprise Number</i>, número privado de empresa, capítulo 2), y define ahí todo lo que es solo suyo. En este curso usamos el 32473, el número reservado para ejemplos.</p></div><figure class="fig fig-esquema" id="03-diagrama-2"><div class="lienzo"><svg viewBox="0 0 940 480" style="min-width:760px" role="img" aria-label="El árbol de OID de la raíz al contador. Arriba, el camino común iso.org.dod.internet, 1.3.6.1. De ahí, dos ramas. A la izquierda, mgmt.mib-2, 1.3.6.1.2.1, lo estándar: system con sysDescr, sysObjectID, sysUpTime y sysName; interfaces con la tabla clásica; e ifMIB, con la tabla ampliada ifXTable dibujada como planilla: filas uplink-1, uplink-2 y gpon 0/1/1, y columnas ifName, ifHCInOctets, ifHCOutOctets e ifHighSpeed. Resaltada, la celda ifHCOutOctets del uplink-1, con su OID completo 1.3.6.1.2.1.31.1.1.1.10.1. A la derecha, private.enterprises, 1.3.6.1.4.1, con la rama de ejemplo 32473 de la marca A: temperatura de las tarjetas y potencia de cada ONT. Nota: columna más índice es un dato.">
+  <style>.n32-c{font-size:12px}</style>
+  <rect x="330" y="12" width="280" height="44" rx="10" class="caja"/>
+  <text x="470" y="32" text-anchor="middle" class="t t-mono t-b">1.3.6.1</text>
+  <text x="470" y="48" text-anchor="middle" class="t n32-c t-m">iso · org · dod · internet</text>
+  <line x1="420" y1="56" x2="250" y2="90" class="ln" style="stroke-width:1.6"/>
+  <line x1="520" y1="56" x2="720" y2="90" class="ln" style="stroke-width:1.6"/>
+
+  <rect x="140" y="90" width="220" height="44" rx="10" class="c-red"/>
+  <text x="250" y="110" text-anchor="middle" class="t t-mono t-b">.2.1 · mgmt.mib-2</text>
+  <text x="250" y="126" text-anchor="middle" class="t n32-c">lo estándar, igual en toda marca</text>
+  <rect x="610" y="90" width="230" height="44" rx="10" class="c-fis"/>
+  <text x="725" y="110" text-anchor="middle" class="t t-mono t-b">.4.1 · enterprises</text>
+  <text x="725" y="126" text-anchor="middle" class="t n32-c">una rama por fabricante</text>
+
+  
+  <line x1="190" y1="134" x2="80" y2="164" class="ln"/><line x1="250" y1="134" x2="250" y2="164" class="ln"/><line x1="320" y1="134" x2="430" y2="164" class="ln"/>
+  <rect x="14" y="164" width="132" height="34" rx="8" class="caja"/><text x="80" y="186" text-anchor="middle" class="t n32-c t-b">.1 system</text>
+  <rect x="184" y="164" width="132" height="34" rx="8" class="caja"/><text x="250" y="186" text-anchor="middle" class="t n32-c t-b">.2 interfaces</text>
+  <rect x="364" y="164" width="132" height="34" rx="8" class="c-red" style="stroke-width:2"/><text x="430" y="186" text-anchor="middle" class="t n32-c t-b">.31 ifMIB</text>
+  <g class="t n32-c t-mono">
+    <text x="20" y="222">.1.0 sysDescr</text>
+    <text x="20" y="240">.2.0 sysObjectID</text>
+    <text x="20" y="258">.3.0 sysUpTime</text>
+    <text x="20" y="276">.5.0 sysName</text>
+  </g>
+  <text x="190" y="222" class="t n32-c t-m">tabla clásica</text>
+  <text x="190" y="240" class="t n32-c t-m">(contadores de 32 bits)</text>
+
+  
+  <line x1="430" y1="198" x2="430" y2="300" class="ln"/>
+  <text x="440" y="292" class="t n32-c t-mono t-m">.1.1 ifXTable → ifXEntry</text>
+  <g class="n32-c">
+    <rect x="160" y="300" width="560" height="30" class="caja" style="fill:var(--paper)"/>
+    <text x="180" y="320" class="t n32-c t-b">índice</text>
+    <text x="250" y="320" class="t n32-c t-b">.1 ifName</text>
+    <text x="360" y="320" class="t n32-c t-b">.6 ifHCInOctets</text>
+    <text x="490" y="320" class="t n32-c t-b">.10 ifHCOutOctets</text>
+    <text x="630" y="320" class="t n32-c t-b">.15 velocidad</text>
+    <rect x="160" y="330" width="560" height="30" class="caja"/>
+    <rect x="480" y="330" width="138" height="30" class="c-apl" style="stroke-width:2.4"/>
+    <text x="180" y="350" class="t n32-c t-mono">1</text><text x="250" y="350" class="t n32-c t-mono">uplink-1</text><text x="360" y="350" class="t n32-c t-mono">31.904…</text><text x="490" y="350" class="t n32-c t-mono t-b">482.477…</text><text x="630" y="350" class="t n32-c t-mono">10000</text>
+    <rect x="160" y="360" width="560" height="30" class="caja"/>
+    <text x="180" y="380" class="t n32-c t-mono">2</text><text x="250" y="380" class="t n32-c t-mono">uplink-2</text><text x="360" y="380" class="t n32-c t-mono">29.611…</text><text x="490" y="380" class="t n32-c t-mono">455.102…</text><text x="630" y="380" class="t n32-c t-mono">10000</text>
+    <rect x="160" y="390" width="560" height="30" class="caja"/>
+    <text x="180" y="410" class="t n32-c t-mono">1001</text><text x="250" y="410" class="t n32-c t-mono">gpon 0/1/1</text><text x="360" y="410" class="t n32-c t-mono">88.316…</text><text x="490" y="410" class="t n32-c t-mono">12.774…</text><text x="630" y="410" class="t n32-c t-mono">2488</text>
+  </g>
+  <text x="549" y="446" text-anchor="middle" class="t n32-c t-mono t-b k-apl">1.3.6.1.2.1.31.1.1.1.10.1</text>
+  <text x="549" y="464" text-anchor="middle" class="t n32-c k-apl">columna 10 + índice 1 = un dato</text>
+  <line x1="549" y1="360" x2="549" y2="432" class="ln s-apl ln-d"/>
+
+  
+  <line x1="725" y1="134" x2="725" y2="164" class="ln"/>
+  <rect x="640" y="164" width="170" height="34" rx="8" class="caja"/><text x="725" y="186" text-anchor="middle" class="t n32-c t-b">.32473 marca A (ejemplo)</text>
+  <line x1="700" y1="198" x2="680" y2="222" class="ln"/><line x1="750" y1="198" x2="840" y2="222" class="ln"/>
+  <rect x="600" y="222" width="150" height="46" rx="8" class="c-fis" style="fill-opacity:.6"/><text x="675" y="242" text-anchor="middle" class="t n32-c">temperatura</text><text x="675" y="258" text-anchor="middle" class="t n32-c">de cada tarjeta</text>
+  <rect x="764" y="222" width="160" height="46" rx="8" class="c-fis" style="fill-opacity:.6"/><text x="844" y="242" text-anchor="middle" class="t n32-c">potencia recibida</text><text x="844" y="258" text-anchor="middle" class="t n32-c">de cada ONT</text>
+  <text x="844" y="290" text-anchor="middle" class="t n32-c t-m">índice: puerto PON y ONT</text>
+</svg></div><figcaption><b>El árbol de OID, de la raíz al contador.</b> Arriba, la raíz y el camino común <code>iso.org.dod.internet</code> (<code>1.3.6.1</code>). De ahí salen dos ramas. A la izquierda, <code>mgmt.mib-2</code> (<code>1.3.6.1.2.1</code>), lo estándar: <code>system</code> con el nombre y el tiempo encendido, <code>interfaces</code> con la tabla clásica, e <code>ifMIB</code> con la tabla ampliada, abierta como una planilla de filas (una por interfaz) y columnas (nombre, bytes que entran, bytes que salen, velocidad). La celda de <code>ifHCOutOctets</code> del enlace de subida está resaltada con su OID completo. A la derecha, <code>private.enterprises</code> (<code>1.3.6.1.4.1</code>), con la rama de ejemplo 32473 de la marca A: temperatura de las tarjetas y potencia de cada ONT. Una nota dice: columna + índice = un dato.</figcaption></figure><div class="prose"><p>Con el árbol en la cabeza, recorre el de una OLT simulada.</p></div><div class="lab" id="03-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Navegador de MIB</h3></div><p class="hint">Despliega las ramas del árbol de la <code>OLT-NORTE-3</code> y haz clic en una columna para copiar su OID a la consola. Prueba GET, GETNEXT y el recorrido completo (walk), y mira cuántas preguntas cuesta cada uno. Misión: encuentra el contador de bytes que <b>salen</b> por el primer enlace de subida y pídelo con un GET. Pista: un GET sobre una columna sin índice no trae nada.</p><style>
+[id="03-lab-1"] .n3a-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;align-items:start}
+@media (max-width:640px){[id="03-lab-1"] .n3a-cols{grid-template-columns:1fr}}
+[id="03-lab-1"] .n3a-arbol{background:var(--paper);border-radius:8px;padding:8px 10px;font:500 .84rem/1.5 var(--f-mono);max-height:420px;overflow:auto}
+[id="03-lab-1"] .n3a-arbol details{margin-left:12px}
+[id="03-lab-1"] .n3a-arbol>details{margin-left:0}
+[id="03-lab-1"] .n3a-arbol summary{cursor:pointer;color:var(--ink)}
+[id="03-lab-1"] .n3a-arbol summary small,[id="03-lab-1"] .n3a-hoja small{color:var(--muted)}
+[id="03-lab-1"] .n3a-hoja{display:block;margin-left:26px;background:none;border:0;padding:1px 4px;border-radius:4px;font:500 .84rem var(--f-mono);color:var(--accent);cursor:pointer;text-align:left}
+[id="03-lab-1"] .n3a-hoja:hover,[id="03-lab-1"] .n3a-hoja:focus{background:var(--accent-soft)}
+[id="03-lab-1"] input[type=text]{font:500 .9rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+[id="03-lab-1"] .n3a-log{margin:0;max-height:240px;overflow:auto;padding:10px 12px;border-radius:8px;background:var(--paper);border:1px solid var(--line);font:500 .76rem/1.5 var(--f-mono);white-space:pre-wrap;word-break:break-all;color:var(--ink)}
+</style>
+<div class="n3a-cols">
+  <div class="n3a-arbol" id="n3a-arbol" aria-label="Árbol de la MIB de la OLT-NORTE-3"></div>
+  <div style="display:grid;gap:10px;min-width:0">
+    <label style="display:grid;gap:4px;font:600 .82rem var(--f-display);color:var(--muted)">OID que preguntas
+      <input type="text" id="n3a-oid" value="1.3.6.1.2.1.1.5.0" spellcheck="false"></label>
+    <div class="btns">
+      <button type="button" id="n3a-get" class="primary">GET</button>
+      <button type="button" id="n3a-next">GETNEXT</button>
+      <button type="button" id="n3a-walk">Walk de la rama</button>
+      <button type="button" id="n3a-borra">Limpiar</button>
+    </div>
+    <div class="readout texto" id="n3a-out" aria-live="polite"></div>
+    <pre class="n3a-log" id="n3a-log" tabindex="0" aria-label="Registro de preguntas y respuestas"></pre>
+  </div>
+</div></div></section>
+<section><h2>Contadores y medidores, y el desborde de los contadores de 32 bits</h2><div class="prose"><p>Cada dato de la MIB tiene un <b>tipo</b> (<i>syntax</i>), y el tipo dice cómo interpretarlo. Los que más aparecen en un NOC son estos:</p><div class="tbl"><table><thead><tr><th>Tipo</th><th>Qué es</th><th>Ejemplo</th></tr></thead><tbody><tr><td><code>Counter32</code> y <code>Counter64</code></td><td>Un <b>contador</b> (<i>counter</i>): solo sube, y al llegar al máximo vuelve a cero</td><td>bytes que entraron por un puerto</td></tr><tr><td><code>Gauge32</code></td><td>Un <b>medidor</b> (<i>gauge</i>): sube y baja, como un termómetro</td><td>ancho de banda configurado, ONT conectadas</td></tr><tr><td><code>TimeTicks</code></td><td>Tiempo en centésimas de segundo</td><td><code>sysUpTime</code>, el tiempo encendido</td></tr><tr><td><code>INTEGER</code></td><td>Un número entero; a veces una lista de estados</td><td><code>ifOperStatus</code>: 1 = arriba, 2 = abajo</td></tr><tr><td><code>OCTET STRING</code></td><td>Texto o bytes</td><td>el nombre o la descripción</td></tr><tr><td><code>OBJECT IDENTIFIER</code></td><td>Otro OID</td><td><code>sysObjectID</code>, el modelo</td></tr></tbody></table></div><p>La diferencia entre contador y medidor es la que más errores causa. Un medidor se lee y se usa tal cual: la temperatura es 41 °C. Un contador leído una sola vez no dice nada útil: que por un puerto hayan salido 482 billones de bytes desde que se encendió el equipo no dice si hoy está lleno o vacío. Lo que importa es <b>cuánto creció entre dos lecturas</b>:</p><p><b>tráfico (bits por segundo) = (lectura 2 − lectura 1) × 8 ÷ segundos entre lecturas</b></p><p>Es el cálculo del lunes: entre las 21:35 y las 21:40 el contador del enlace creció 360.000 millones de bytes; por 8 son 2,88 billones de bits, divididos por 300 segundos, 9,6 Gbps.</p><h3>El desborde: el cuentakilómetros que vuelve a cero</h3><p>Un contador no puede crecer para siempre: tiene un número fijo de bits. Un <code>Counter32</code> llega como máximo a 4.294.967.295 (2³² − 1) y en el siguiente byte vuelve a 0, como el cuentakilómetros de un auto viejo que pasa de 99.999 a 00.000. A eso se le llama <b>desborde</b> o <b>vuelta</b> (<i>wrap</i>).</p><p>Si el contador volvió a cero <b>una vez</b> entre dos lecturas, la segunda lectura es menor que la primera, y el NMS lo nota y corrige sumando 2³². Pero si dio <b>dos vueltas o más</b>, no hay forma de saberlo: la resta da un número razonable y completamente equivocado. ¿Cuánto tarda en dar la vuelta? Depende de la velocidad:</p><ul><li>A 10 <b>Mbps</b> (<i>megabits per second</i>, megabits por segundo), casi una hora: lecturas cada cinco minutos, sin problema.</li><li>A 1 Gbps lleno, unos 34 segundos: con lecturas cada cinco minutos, el contador da unas nueve vueltas entre lectura y lectura.</li><li>A 10 Gbps lleno, como el enlace del lunes, unos <b>3,4 segundos</b>.</li></ul><p>Por eso existen los contadores de 64 bits, los que llevan <b>HC</b> (<i>High Capacity</i>, alta capacidad) en el nombre: <code>ifHCInOctets</code> y <code>ifHCOutOctets</code>. Un <code>Counter64</code> en un enlace de 10 Gbps lleno tarda unos 470 años en dar la vuelta. La norma de la MIB de interfaces, la <a href="https://www.rfc-editor.org/rfc/rfc2863" target="_blank" rel="noopener">RFC 2863</a>, obliga a tener contadores de bytes de 64 bits en toda interfaz de más de 20 Mbps, y también de paquetes a partir de 650 Mbps. Los contadores de 32 bits siguen existiendo por compatibilidad, y un NMS mal configurado que los use en un enlace rápido dibuja gráficos que parecen razonables y mienten.</p><p>Hay otra forma en que un contador vuelve a cero: <b>cuando el equipo se reinicia</b>. Si la segunda lectura es menor que la primera y además el <code>sysUpTime</code> también bajó, no fue una vuelta: el equipo se reinició, y esa medida se descarta.</p></div><div class="lab" id="03-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>De contador a tráfico</h3></div><p class="hint">Mueve el tráfico real del enlace, el intervalo entre lecturas y el tipo de contador. El gráfico muestra cómo crece el contador y dónde caen las dos lecturas; abajo, la cuenta que hace el NMS. Con 32 bits, sube el tráfico hasta que el contador dé más de una vuelta entre lecturas y mira cómo el NMS calcula un tráfico falso sin darse cuenta.</p><style>
+[id="03-lab-2"] svg{min-width:480px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="03-lab-2"] svg .n3b-eje{stroke:var(--line);stroke-width:1}
+[id="03-lab-2"] svg .n3b-tx{fill:var(--muted);font-size:12px}
+[id="03-lab-2"] svg .n3b-c{stroke:var(--c-red);stroke-width:2;fill:none}
+[id="03-lab-2"] svg .n3b-lec{fill:var(--warm)}
+[id="03-lab-2"] svg .n3b-lect{fill:var(--ink);font:700 12px var(--f-mono)}
+[id="03-lab-2"] svg .n3b-max{stroke:var(--warm);stroke-dasharray:5 4;stroke-width:1.4}
+</style>
+<div class="ctls">
+  <label class="ctl">Tráfico real del enlace <output id="n3b-gv">9,6 Gbps</output><input type="range" id="n3b-g" min="0" max="40" step="1" value="35" aria-label="Tráfico real del enlace"></label>
+  <label class="ctl">Intervalo entre lecturas <output id="n3b-iv">5 min</output><input type="range" id="n3b-i" min="0" max="5" step="1" value="4" aria-label="Intervalo entre lecturas"></label>
+</div>
+<div class="opciones">
+  <label>Contador que lee el NMS
+    <select id="n3b-tipo">
+      <option value="32">ifOutOctets · Counter32</option>
+      <option value="64" selected>ifHCOutOctets · Counter64</option>
+    </select></label>
+</div>
+<div class="btns"><button type="button" id="n3b-otra">Otro punto de partida</button></div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n3b-svg" viewBox="0 0 600 240" role="img" aria-label="El valor del contador a lo largo del intervalo, con la lectura 1 al principio y la lectura 2 al final"></svg></div>
+<div class="readout" id="n3b-out" aria-live="polite"></div></div></section>
+<section><h2>Consultar: GET, GETNEXT, GETBULK y el recorrido completo (walk)</h2><div class="prose"><p>SNMP tiene pocas operaciones de consulta, y cada mensaje lleva una o varias <b>variables</b> (<i>variable bindings</i>): pares de OID y valor. En la pregunta, el valor va vacío; en la respuesta, lleno.</p><ul><li><b>GET</b>: «dame el valor de este OID exacto». Hay que conocer el OID completo, con su índice. Si no existe, el agente responde <code>noSuchObject</code> (esa columna no existe en este equipo) o <code>noSuchInstance</code> (la columna existe, pero esa fila no).</li><li><b>GETNEXT</b>: «dame el <b>siguiente</b> OID que tengas después de este». Es la operación ingeniosa del protocolo: permite recorrer una tabla sin saber cuántas filas tiene ni cuáles son sus índices. Se pregunta por la columna sin índice, el agente devuelve la primera fila; se pregunta por esa, devuelve la segunda; y así.</li><li><b>GETBULK</b>: la versión 2 agregó «dame los siguientes <b>N</b> de una vez». Hace lo mismo que muchos GETNEXT seguidos en un solo intercambio. Su parámetro clave es la cantidad de repeticiones (<i>max-repetitions</i>).</li><li>El <b>recorrido</b> (<i>walk</i>) no es una operación del protocolo, sino una costumbre de los programas: repetir GETNEXT o GETBULK hasta que la respuesta se sale de la rama pedida, o hasta que el agente dice <code>endOfMibView</code> (no tengo nada más).</li></ul><p>La diferencia de costo es enorme. La <code>OLT-NORTE-3</code> tiene unas ochenta interfaces, entre puertos PON y enlaces. Recorrer cinco columnas de su tabla con GETNEXT son unas 400 idas y vueltas por la red; con GETBULK de 25 repeticiones, unas 16. Por eso los colectores modernos usan GETBULK siempre que el equipo lo acepta.</p></div><figure class="fig fig-flujo" id="03-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 560" style="min-width:760px" role="img" aria-label="Tres formas de preguntar, como diagrama de secuencia entre el gestor y el agente de la OLT-NORTE-3. GET: el gestor pide sysName.0 y recibe OLT-NORTE-3. Recorrido con GETNEXT: pide la columna ifName sin índice y recibe ifName.1 igual a uplink-1; pide el siguiente de ifName.1 y recibe ifName.2 igual a uplink-2; sigue fila por fila hasta que la respuesta es de otra columna, ifHCInOctets.1, y el recorrido termina. GETBULK: una sola pregunta con 25 repeticiones trae 25 filas de golpe. A la derecha, el costo: el GET, una ida y vuelta; el GETNEXT, una por fila; el GETBULK, una por cada 25 filas.">
+  <defs>
+    <marker id="n33-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+  <style>.n33-c{font-size:12px}</style>
+  <rect x="110" y="14" width="180" height="50" rx="10" class="c-apl"/><text x="200" y="36" text-anchor="middle" class="t t-b">Gestor</text><text x="200" y="54" text-anchor="middle" class="t n33-c">colector del NMS</text>
+  <rect x="510" y="14" width="180" height="50" rx="10" class="caja"/><text x="600" y="36" text-anchor="middle" class="t t-b">Agente</text><text x="600" y="54" text-anchor="middle" class="t n33-c t-mono">OLT-NORTE-3</text>
+  <line x1="200" y1="64" x2="200" y2="530" class="vida"/><line x1="600" y1="64" x2="600" y2="530" class="vida"/>
+
+  <g class="t n33-c t-mono">
+    <text x="400" y="94" text-anchor="middle">① GET sysName.0</text>
+    <text x="400" y="122" text-anchor="middle">② sysName.0 = "OLT-NORTE-3"</text>
+    <text x="400" y="166" text-anchor="middle">③ GETNEXT ifName</text>
+    <text x="400" y="194" text-anchor="middle">④ ifName.1 = "uplink-1"</text>
+    <text x="400" y="226" text-anchor="middle">⑤ GETNEXT ifName.1</text>
+    <text x="400" y="254" text-anchor="middle">⑥ ifName.2 = "uplink-2"</text>
+    <text x="400" y="306" text-anchor="middle">⑦ GETNEXT ifName.2048</text>
+    <text x="400" y="334" text-anchor="middle">⑧ ifHCInOctets.1 = … (otra columna: fin)</text>
+    <text x="400" y="386" text-anchor="middle">⑨ GETBULK ifName, repeticiones = 25</text>
+    <text x="400" y="414" text-anchor="middle">⑩ ifName.1 … ifName.1024: 25 filas</text>
+  </g>
+  <g class="ln s-apl" style="stroke-width:2.2">
+    <line x1="200" y1="100" x2="597" y2="100" marker-end="url(#n33-fl)"/>
+    <line x1="600" y1="128" x2="203" y2="128" marker-end="url(#n33-fl)"/>
+    <line x1="200" y1="172" x2="597" y2="172" marker-end="url(#n33-fl)"/>
+    <line x1="600" y1="200" x2="203" y2="200" marker-end="url(#n33-fl)"/>
+    <line x1="200" y1="232" x2="597" y2="232" marker-end="url(#n33-fl)"/>
+    <line x1="600" y1="260" x2="203" y2="260" marker-end="url(#n33-fl)"/>
+    <line x1="200" y1="312" x2="597" y2="312" marker-end="url(#n33-fl)"/>
+    <line x1="600" y1="340" x2="203" y2="340" marker-end="url(#n33-fl)"/>
+    <line x1="200" y1="392" x2="597" y2="392" marker-end="url(#n33-fl)" style="stroke-width:3.4"/>
+    <line x1="600" y1="420" x2="203" y2="420" marker-end="url(#n33-fl)" style="stroke-width:3.4"/>
+  </g>
+  <text x="400" y="282" text-anchor="middle" class="t n33-c t-m">… una ida y vuelta por cada fila …</text>
+  <rect x="230" y="446" width="340" height="62" rx="10" class="caja"/>
+  <text x="400" y="468" text-anchor="middle" class="t n33-c">Si no hay respuesta: espera 1 a 3 s</text>
+  <text x="400" y="486" text-anchor="middle" class="t n33-c">y reintenta. Una comunidad equivocada</text>
+  <text x="400" y="502" text-anchor="middle" class="t n33-c">se ve igual que un equipo apagado.</text>
+
+  <path d="M730 90v40" class="ln s-apl" style="stroke-width:3"/>
+  <text x="740" y="106" class="t t-xs t-b k-apl">GET</text><text x="740" y="124" class="t n33-c t-m">1 ida y vuelta</text>
+  <path d="M730 160v186" class="ln s-apl" style="stroke-width:3"/>
+  <text x="740" y="240" class="t t-xs t-b k-apl">GETNEXT (WALK)</text><text x="740" y="258" class="t n33-c t-m">1 por fila:</text><text x="740" y="274" class="t n33-c t-m">80 filas = 80</text>
+  <path d="M730 380v46" class="ln s-apl" style="stroke-width:3"/>
+  <text x="740" y="398" class="t t-xs t-b k-apl">GETBULK</text><text x="740" y="416" class="t n33-c t-m">1 por cada 25:</text><text x="740" y="432" class="t n33-c t-m">80 filas = 4</text>
+</svg></div><figcaption><b>Tres formas de preguntar.</b> Dos participantes: el gestor y el agente de la <code>OLT-NORTE-3</code>; el tiempo corre hacia abajo. En el GET (① y ②), el gestor pide <code>sysName.0</code> y recibe <code>OLT-NORTE-3</code>. En el recorrido con GETNEXT (③ a ⑧), pide la columna <code>ifName</code> sin índice y recibe la fila 1 (<code>uplink-1</code>), pide la fila siguiente y recibe la 2 (<code>uplink-2</code>), y así hasta que la respuesta pertenece a otra columna y el recorrido termina. En el GETBULK (⑨ y ⑩), una sola pregunta con 25 repeticiones trae 25 filas de golpe. A la derecha, las idas y vueltas que cuesta cada forma: 1, una por fila, y una por cada 25 filas.</figcaption></figure><div class="prose"><h3>Cuando no hay respuesta</h3><p>Como UDP no confirma, el gestor nunca sabe si su pregunta llegó. Espera un <b>tiempo de espera</b> (<i>timeout</i>), típicamente de uno a tres segundos, y si no hay respuesta, <b>reintenta</b> (<i>retries</i>) una o dos veces. Recién después de agotar los reintentos marca al equipo como «no responde». Esos números importan: un tiempo de espera muy corto marca como caídos a equipos lentos pero sanos; uno muy largo hace que la detección de un equipo caído tarde minutos. Y una credencial equivocada se ve igual que un equipo apagado: en las versiones 1 y 2c, el agente descarta en silencio una pregunta con la comunidad equivocada.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Recorre un agente SNMP simulado en tu computadora</h3></div><p>Vas a correr <b>snmpsim</b>, un simulador de agentes SNMP de código abierto, en tu propia computadora, y a preguntarle con las herramientas de <b>Net-SNMP</b>, las más usadas para consultar por SNMP desde la terminal. Todo pasa dentro de tu computadora (la dirección <code>127.0.0.1</code>): no le preguntas nada a ningún equipo ajeno. Necesitas Python 3. En Windows, abre los comandos en <b>WSL</b> (<i>Windows Subsystem for Linux</i>, el Linux integrado de Windows) con Ubuntu. Usa una terminal para el simulador, que queda corriendo, y otra para las preguntas.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac">macOS</button><button type="button" role="tab" data-so="linux">Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (en WSL, con Ubuntu)</p><div class="cmd-l"><code>sudo apt install snmp python3-venv</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 -m venv ~/snmplab</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>~/snmplab/bin/pip install snmpsim pysmi</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>~/snmplab/bin/snmpsim-command-responder --agent-udpv4-endpoint=127.0.0.1:1161</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpwalk -v2c -c public 127.0.0.1:1161 1.3.6.1.2.1.1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpget -v2c -c public 127.0.0.1:1161 1.3.6.1.2.1.1.3.0</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpbulkwalk -v2c -c public -Cr25 127.0.0.1:1161 1.3.6.1.2.1.2.2.1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpget -v2c -c otra 127.0.0.1:1161 1.3.6.1.2.1.1.5.0</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac"><p class="cmd-nota">macOS (con Homebrew)</p><div class="cmd-l"><code>brew install net-snmp</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 -m venv ~/snmplab</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>~/snmplab/bin/pip install snmpsim pysmi</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>~/snmplab/bin/snmpsim-command-responder --agent-udpv4-endpoint=127.0.0.1:1161</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpwalk -v2c -c public 127.0.0.1:1161 1.3.6.1.2.1.1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpget -v2c -c public 127.0.0.1:1161 1.3.6.1.2.1.1.3.0</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpbulkwalk -v2c -c public -Cr25 127.0.0.1:1161 1.3.6.1.2.1.2.2.1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpget -v2c -c otra 127.0.0.1:1161 1.3.6.1.2.1.1.5.0</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="linux"><p class="cmd-nota">Linux (Debian o Ubuntu)</p><div class="cmd-l"><code>sudo apt install snmp python3-venv</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 -m venv ~/snmplab</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>~/snmplab/bin/pip install snmpsim pysmi</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>~/snmplab/bin/snmpsim-command-responder --agent-udpv4-endpoint=127.0.0.1:1161</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpwalk -v2c -c public 127.0.0.1:1161 1.3.6.1.2.1.1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpget -v2c -c public 127.0.0.1:1161 1.3.6.1.2.1.1.3.0</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpbulkwalk -v2c -c public -Cr25 127.0.0.1:1161 1.3.6.1.2.1.2.2.1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>snmpget -v2c -c otra 127.0.0.1:1161 1.3.6.1.2.1.1.5.0</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Lanza el simulador con el comando <code>snmpsim-command-responder</code> y espera a que diga <code>Listening at UDP/IPv4 endpoint 127.0.0.1:1161</code>. La primera vez tarda un rato: arma un índice de sus datos de ejemplo.</span></li><li><span>En la otra terminal, el <code>snmpwalk</code> recorre la rama <code>system</code>. Cuenta los datos y busca el tipo de cada uno: <code>STRING</code>, <code>OID</code>, <code>Timeticks</code>, <code>INTEGER</code>.</span></li><li><span>Ejecuta el <code>snmpget</code> del tiempo encendido dos veces, con unos segundos de diferencia, y resta.</span></li><li><span>El <code>snmpbulkwalk</code> recorre la tabla de interfaces con GETBULK de 25 repeticiones. Mira cómo los OID terminan en <code>.1</code>, <code>.2</code>: son los índices de las filas.</span></li><li><span>El último comando usa una comunidad equivocada. Mira cuánto tarda en rendirse.</span></li></ol><p><b>Qué observar:</b> la comunidad <code>public</code> es la que elige qué datos de ejemplo contesta el simulador: SNMP v2c no tiene usuarios, solo esa palabra, que viaja sin cifrar. El tiempo encendido es un <code>Timeticks</code>: la resta entre tus dos lecturas, dividida por 100, son los segundos que pasaron. En la tabla de interfaces cada columna se recorre entera antes de pasar a la siguiente, porque GETNEXT sigue el orden del árbol. Y con la comunidad equivocada no hay ningún mensaje de error: solo <code>Timeout: No Response</code>, después de los reintentos, exactamente lo que ve un NMS frente a una credencial mala o un equipo apagado. Al terminar, detén el simulador con Ctrl+C.</p></div></section>
+<section><h2>Avisar sin que pregunten: TRAP e INFORM</h2><div class="prose"><p>Preguntar cada cinco minutos tiene un punto ciego: lo que pasa entre una pregunta y la siguiente. Para eso SNMP tiene avisos que el agente manda por su cuenta, al puerto 162 del gestor.</p><ul><li><b>TRAP</b>: el agente avisa y se olvida. No espera respuesta, así que si el mensaje se pierde, nadie se entera.</li><li><b>INFORM</b>: el mismo aviso, pero el gestor <b>confirma</b> que lo recibió. Si la confirmación no llega, el agente lo repite unas cuantas veces.</li></ul><p>Un aviso de la versión 2c lleva siempre dos variables al principio: el <code>sysUpTime</code> del equipo (para saber cuándo pasó) y el <code>snmpTrapOID</code>, el OID que dice <b>qué</b> pasó. Después vienen las variables que lo explican. Los avisos estándar más comunes son <code>coldStart</code> y <code>warmStart</code> (el equipo arrancó), <code>linkDown</code> y <code>linkUp</code> (un puerto se cayó o volvió; llevan el <code>ifIndex</code> del puerto) y <code>authenticationFailure</code> (alguien preguntó con una comunidad equivocada). Los fabricantes agregan los suyos.</p><p>Así llega el aviso del martes. A las 14:05, la ONT de la casa 1203 se queda sin energía y alcanza a mandar su <b>último aviso</b> (<i>dying gasp</i>, «último aliento») a su OLT por la fibra. La ONT no habla SNMP con el NMS: lo que hace la OLT es convertir ese aviso en un TRAP de su marca, con el puerto PON y el número de ONT, y mandarlo al NMS. Un segundo después, el NMS ya sabe que esa casa se quedó sin luz, sin esperar a la próxima ronda de preguntas. El capítulo 7 cuenta qué hace con él.</p></div><figure class="fig fig-flujo" id="03-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="TRAP frente a INFORM, como diagrama de secuencia entre el agente de la OLT-NORTE-3 y el gestor. Primero, un TRAP linkDown que se pierde en el camino: el agente no se entera y el gestor nunca lo recibe. Después, el mismo aviso como INFORM: se pierde, el agente espera la confirmación, no llega y lo repite; esta vez llega y el gestor responde con la confirmación. Al final, el TRAP del martes a las 14:05: la OLT avisa el último aliento de una ONT, con su puerto PON y su número. A la derecha, el costo: el TRAP es un solo mensaje; el INFORM, al menos dos, y el agente guarda cada aviso hasta que lo confirman.">
+  <defs>
+    <marker id="n34-fl-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+    <marker id="n34-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+  <style>.n34-c{font-size:12px}</style>
+  <rect x="110" y="14" width="180" height="50" rx="10" class="caja"/><text x="200" y="36" text-anchor="middle" class="t t-b">Agente</text><text x="200" y="54" text-anchor="middle" class="t n34-c t-mono">OLT-NORTE-3</text>
+  <rect x="510" y="14" width="180" height="50" rx="10" class="c-apl"/><text x="600" y="36" text-anchor="middle" class="t t-b">Gestor</text><text x="600" y="54" text-anchor="middle" class="t n34-c">escucha UDP 162</text>
+  <line x1="200" y1="64" x2="200" y2="470" class="vida"/><line x1="600" y1="64" x2="600" y2="470" class="vida"/>
+
+  <text x="400" y="96" text-anchor="middle" class="t n34-c">① TRAP linkDown, puerto 1</text>
+  <line x1="200" y1="104" x2="420" y2="104" class="ln s-warm" style="stroke-width:2.2" marker-end="url(#n34-fl-w)"/>
+  <path d="M428 96 l14 14 m0 -14 l-14 14" class="ln s-warm" style="stroke-width:2.6"/>
+  <text x="452" y="128" class="t n34-c k-warm">se pierde: nadie se entera</text>
+
+  <text x="400" y="170" text-anchor="middle" class="t n34-c">② INFORM linkDown, puerto 1</text>
+  <line x1="200" y1="178" x2="420" y2="178" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n34-fl-apl)"/>
+  <path d="M428 170 l14 14 m0 -14 l-14 14" class="ln s-warm" style="stroke-width:2.6"/>
+  <text x="210" y="204" class="t n34-c t-m">… espera la confirmación, no llega …</text>
+  <text x="400" y="236" text-anchor="middle" class="t n34-c">③ INFORM repetido</text>
+  <line x1="200" y1="244" x2="597" y2="244" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n34-fl-apl)"/>
+  <text x="400" y="272" text-anchor="middle" class="t n34-c">④ confirmación (Response)</text>
+  <line x1="600" y1="280" x2="203" y2="280" class="ln s-apl" style="stroke-width:2.2" marker-end="url(#n34-fl-apl)"/>
+
+  <text x="400" y="330" text-anchor="middle" class="t n34-c t-b">⑤ martes 14:05 · TRAP de la marca A</text>
+  <text x="400" y="348" text-anchor="middle" class="t n34-c">último aliento de una ONT: puerto PON y n.º de ONT</text>
+  <line x1="200" y1="356" x2="597" y2="356" class="ln s-warm" style="stroke-width:2.6" marker-end="url(#n34-fl-w)"/>
+  <rect x="40" y="378" width="320" height="64" rx="10" class="caja"/>
+  <text x="200" y="400" text-anchor="middle" class="t n34-c">la ONT de la casa 1203 avisó a su OLT</text>
+  <text x="200" y="418" text-anchor="middle" class="t n34-c">por la fibra; la OLT lo traduce</text>
+  <text x="200" y="434" text-anchor="middle" class="t n34-c">a un aviso SNMP para el NMS</text>
+
+  <path d="M730 88v46" class="ln s-warm" style="stroke-width:3"/>
+  <text x="740" y="104" class="t t-xs t-b k-warm">TRAP</text><text x="740" y="122" class="t n34-c t-m">1 mensaje, sin</text><text x="740" y="138" class="t n34-c t-m">confirmación</text>
+  <path d="M730 162v124" class="ln s-apl" style="stroke-width:3"/>
+  <text x="740" y="200" class="t t-xs t-b k-apl">INFORM</text><text x="740" y="218" class="t n34-c t-m">2 o más mensajes;</text><text x="740" y="234" class="t n34-c t-m">el agente guarda</text><text x="740" y="250" class="t n34-c t-m">el aviso hasta</text><text x="740" y="266" class="t n34-c t-m">la confirmación</text>
+</svg></div><figcaption><b>TRAP frente a INFORM.</b> Dos participantes: el agente de la <code>OLT-NORTE-3</code> y el gestor; el tiempo corre hacia abajo. Arriba, un TRAP <code>linkDown</code> (①) que se pierde en el camino: el agente no se entera y el gestor nunca lo recibe. En el medio, el mismo aviso como INFORM (②): también se pierde, pero el agente espera la confirmación, no la recibe y lo repite (③); esta vez llega y el gestor responde con la confirmación (④). Abajo, el TRAP del martes (⑤): la OLT avisa el último aliento de una ONT, con su puerto PON y su número. A la derecha, el costo: el TRAP es un solo mensaje; el INFORM, al menos dos, y el agente tiene que guardar cada aviso hasta que lo confirmen.</figcaption></figure><div class="prose"><p>¿Por qué no se usa siempre INFORM? Porque el agente tiene que guardar cada aviso hasta recibir la confirmación, y en una tormenta, con miles de avisos, eso le ocupa memoria y le agrega tráfico justo cuando la red está peor. En la práctica, muchos operadores usan TRAP y se cubren con el sondeo: si un TRAP se pierde, la próxima ronda de preguntas descubre igual que el puerto está caído. Avisos y sondeo se complementan; ninguno alcanza solo.</p></div></section>
+<section><h2>Versiones 1, 2c y 3: de la comunidad en texto plano al usuario con cifrado</h2><div class="prose"><p>SNMP tiene tres versiones en uso, y la diferencia está casi toda en la seguridad:</p><div class="tbl"><table><thead><tr><th></th><th>v1</th><th>v2c</th><th>v3</th></tr></thead><tbody><tr><td>Año</td><td>1990 (<a href="https://www.rfc-editor.org/rfc/rfc1157" target="_blank" rel="noopener">RFC 1157</a>)</td><td>1996 (<a href="https://www.rfc-editor.org/rfc/rfc1901" target="_blank" rel="noopener">RFC 1901</a>)</td><td>2002 (<a href="https://www.rfc-editor.org/rfc/rfc3411" target="_blank" rel="noopener">RFC 3411</a> a <a href="https://www.rfc-editor.org/rfc/rfc3418" target="_blank" rel="noopener">3418</a>)</td></tr><tr><td>Quién puede preguntar</td><td>quien sepa la comunidad</td><td>quien sepa la comunidad</td><td>un usuario con su clave</td></tr><tr><td>¿Viaja cifrado?</td><td>no</td><td>no</td><td>puede (con privacidad)</td></tr><tr><td>Contadores de 64 bits y GETBULK</td><td>no</td><td>sí</td><td>sí</td></tr><tr><td>INFORM</td><td>no</td><td>sí</td><td>sí</td></tr></tbody></table></div><p>En v1 y v2c, la <b>comunidad</b> es una palabra que viaja <b>sin cifrar</b> dentro de cada mensaje. Cualquiera que vea pasar un mensaje la lee, y con ella puede preguntar todo lo que quiera, o cambiar valores si la comunidad tiene permiso de escritura. Las comunidades de fábrica más conocidas, <code>public</code> para leer y <code>private</code> para escribir, son lo primero que prueba un atacante.</p><p>SNMPv3 reemplaza la comunidad por el <b>modelo de seguridad basado en usuarios</b> (<i>User-based Security Model</i>, USM), con tres niveles:</p><ul><li><b>noAuthNoPriv</b>: solo un nombre de usuario, sin clave. Casi no se usa.</li><li><b>authNoPriv</b>: cada mensaje va firmado con una clave (por ejemplo, con <b>SHA</b>, <i>Secure Hash Algorithm</i>, algoritmo de resumen seguro), así que nadie puede falsificarlo ni modificarlo, pero el contenido se ve.</li><li><b>authPriv</b>: firmado y además cifrado (por ejemplo, con <b>AES</b>, <i>Advanced Encryption Standard</i>, el estándar de cifrado avanzado). Es el recomendado.</li></ul><p>A pesar de eso, v2c sigue muy extendido: es más simple, todos los equipos lo soportan y consume menos procesador. Las reglas mínimas cuando se usa son las de siempre: cambiar las comunidades de fábrica, aceptar preguntas solo desde las direcciones de los colectores, no habilitar escritura y dejar que viaje solo por la red de gestión, nunca por la de clientes.</p></div></section>
+<section><h2>MIB estándar (IF-MIB) y MIB del fabricante</h2><div class="prose"><p>La MIB no es un archivo que viaja por la red: es un <b>documento</b> que describe el formulario, escrito en un lenguaje formal llamado <b>SMI</b> (<i>Structure of Management Information</i>, estructura de la información de gestión). El agente tiene los datos; el gestor necesita el documento para saber cómo se llama cada número y cómo interpretarlo. Así se define, algo resumida, la columna del contador del lunes en la IF-MIB (<a href="https://www.rfc-editor.org/rfc/rfc2863" target="_blank" rel="noopener">RFC 2863</a>):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">ifHCOutOctets OBJECT-TYPE</span>
+<span class="ln">    SYNTAX      Counter64</span>
+<span class="ln">    MAX-ACCESS  read-only</span>
+<span class="ln">    STATUS      current</span>
+<span class="ln">    DESCRIPTION</span>
+<span class="ln">        "The total number of octets transmitted out of the</span>
+<span class="ln">        interface, including framing characters."</span>
+<span class="ln">    ::= { ifXEntry 10 }</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Se lee de arriba abajo: el nombre, el tipo (<code>Counter64</code>), el acceso (solo lectura), si está vigente, una explicación en palabras y, al final, dónde cuelga del árbol: la columna 10 de la fila genérica de <code>ifXTable</code>.</p><p>Las <b>MIB estándar</b> las publica el <b>IETF</b> (<i>Internet Engineering Task Force</i>, grupo de trabajo de ingeniería de Internet) como RFC, y son iguales para todas las marcas. Las que más usa un NMS de operador son:</p><ul><li><b>SNMPv2-MIB</b>: el grupo <code>system</code> (nombre, descripción, tiempo encendido) y los avisos básicos.</li><li><b>IF-MIB</b>: la tabla de interfaces, con su estado y sus contadores.</li><li><b>ENTITY-MIB</b>: las piezas físicas, con sus números de serie (capítulo 2).</li><li><b>LLDP-MIB</b>: los vecinos (capítulo 2).</li><li><b>HOST-RESOURCES-MIB</b>: procesador, memoria y discos de servidores.</li></ul><p>Las <b>MIB del fabricante</b> cuelgan de <code>enterprises</code> y traen lo que no está en ninguna norma. En el mundo de la fibra eso es mucho: la potencia que recibe cada ONT, su distancia, su estado de registro, la temperatura de cada módulo óptico. No hay una MIB estándar de GPON: la norma que define cómo la OLT gestiona a sus ONT, la UIT-T G.988 (<b>OMCI</b>, <i>ONU Management and Control Interface</i>, interfaz de gestión y control de la ONU), funciona entre la OLT y la ONT, no entre la OLT y el NMS. Así que cada marca publica su propia MIB, y el NMS necesita cargar la de cada marca y la de cada versión de software, porque a veces cambian. El curso <a href="https://aaramirez.github.io/olt/temario.html" target="_blank" rel="noopener">OLT: la cabecera de la red de fibra</a> cuenta qué vigila una OLT por dentro.</p><p>Cuando el NMS no tiene cargada la MIB de un equipo, igual puede preguntarle, pero ve solo números: <code>1.3.6.1.4.1.32473.1.2.2.1.4.1.1 = -2140</code> en lugar de «potencia recibida de la ONT 1 del puerto 1: −21,40 dBm». Cargar y mantener las MIB de cada marca es parte del trabajo silencioso de un equipo de monitoreo.</p></div></section>
+<section><h2>El costo de preguntar: intervalos, carga del equipo y del colector</h2><div class="prose"><p>Preguntar no es gratis, ni para el equipo ni para el NMS.</p><p><b>Para el equipo.</b> El agente SNMP corre en el procesador de control del equipo, el mismo que maneja el enrutamiento o el registro de las ONT. El tráfico de los clientes no pasa por ese procesador, pero las preguntas sí. Recorrer tablas enormes cada minuto puede ponerlo al límite, y los fabricantes publican cuántas consultas por segundo aguanta cada modelo. Por eso los agentes suelen darle a SNMP baja prioridad: ante una carga alta, contestan tarde, y un gestor con un tiempo de espera corto los marca como caídos sin que lo estén.</p><p><b>Para el NMS.</b> Haz la cuenta de Fibra Ejemplo. Si el NMS lee de cada ONT, a través de su OLT, tres datos (estado, potencia recibida y potencia transmitida), con 100.000 ONT son 300.000 valores. Cada cinco minutos, eso es 1.000 valores por segundo solo de ONT, sin contar las interfaces de los 250 equipos. Con GETBULK de 50 valores por respuesta, unos 20 intercambios por segundo, todo el día. Y si se quisiera leer cada minuto, el número se multiplica por cinco.</p><p>De ahí salen las reglas con que se elige el <b>intervalo de sondeo</b> (<i>polling interval</i>):</p><ul><li><b>Cinco minutos</b> es el estándar de hecho para tráfico e interfaces. Viene de las primeras herramientas de gráficos de tráfico de los años noventa y sigue siendo un buen equilibrio.</li><li><b>Uno o dos minutos</b> para lo crítico: enlaces de core, de agregación y las subidas de las OLT.</li><li><b>Quince minutos a una hora</b> para lo que cambia lento: inventario, versiones de software, temperatura de un rectificador.</li><li><b>Nunca más rápido de lo que la pregunta necesita.</b> Si un dato se mira en un gráfico diario, leerlo cada diez segundos solo gasta procesador y disco.</li></ul><p>Cuando hace falta ver más fino que eso, por ejemplo los picos de veinte segundos que el promedio de cinco minutos esconde, el camino ya no es preguntar más seguido, sino que el equipo empuje los datos: la telemetría del capítulo 5.</p></div><div class="ml"><b>En la práctica</b><p>Cuando un gráfico muestra algo raro, primero desconfía del número, no de la red. Un pico imposible (un enlace de 10 Gbps que «pasó» 40 Gbps) suele ser un contador que volvió a cero por un reinicio, mal corregido. Un enlace rápido que muestra tráfico bajo y parejo puede estar leyendo un contador de 32 bits. Un hueco en el gráfico es un rato sin respuesta, no un tráfico cero. Y si un equipo «se cae» cada vez que hay mucha carga y vuelve solo, revisa el tiempo de espera del colector antes de mandar a un técnico.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región incorporó un modelo nuevo de OLT y lo agregó al NMS con la plantilla de la OLT anterior, que leía la tabla de ONT completa cada minuto. Las OLT nuevas, con el doble de ONT por equipo, empezaron a contestar cada vez más lento. El colector, con un tiempo de espera de un segundo, las marcaba como caídas varias veces por noche, y el NOC recibía alarmas de equipos que estaban perfectamente. La solución fue doble: usar GETBULK con más repeticiones, para hacer menos preguntas, y separar los datos por velocidad: el estado de cada ONT cada cinco minutos y su potencia óptica cada quince. Las falsas caídas desaparecieron y el procesador de las OLT bajó a la mitad.</p></div><div class="prose"><p>Lo que te llevas de este capítulo: <b>preguntar cada cierto tiempo y escuchar los avisos: SNMP combina las dos formas de enterarse.</b> El sondeo da los números y descubre al equipo que calló; los avisos llegan en el momento en que algo pasa. El árbol de OID hace que todos los equipos se pregunten igual, los contadores necesitan dos lecturas y 64 bits, y cada pregunta tiene un costo que se elige con cuidado.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué hace cada una de las tres piezas de SNMP?</summary><p>El gestor pregunta (vive en el NMS), el agente contesta y avisa (vive en cada equipo) y la MIB describe qué datos existen, cómo se llaman y de qué tipo son.</p></details><details><summary>En el OID <code>1.3.6.1.2.1.31.1.1.1.10.1</code>, ¿qué parte dice qué dato es y qué parte dice de qué fila?</summary><p>Todo hasta el 10 nombra la columna (<code>ifHCOutOctets</code>, bytes que salieron); el último 1 es el índice, la interfaz número 1.</p></details><details><summary>¿Por qué un contador de 32 bits no sirve en un enlace de 10 Gbps leído cada cinco minutos?</summary><p>Porque lleno da la vuelta en unos 3,4 segundos: entre dos lecturas da decenas de vueltas, y la resta da un número equivocado sin que el NMS pueda notarlo.</p></details><details><summary>¿Qué diferencia hay entre GETNEXT y GETBULK?</summary><p>GETNEXT trae el siguiente OID; GETBULK trae los siguientes N en un solo intercambio. Para recorrer una tabla grande, GETBULK ahorra muchas idas y vueltas.</p></details><details><summary>¿Qué diferencia hay entre un TRAP y un INFORM?</summary><p>El TRAP se manda y se olvida; el INFORM espera la confirmación del gestor y se repite si no llega.</p></details><details><summary>¿Qué tiene SNMPv3 que no tienen v1 y v2c?</summary><p>Usuarios con clave en lugar de una comunidad en texto plano, mensajes firmados y, en el nivel authPriv, cifrados.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es ASN.1 y qué son las reglas de codificación BER con que viajan los mensajes SNMP?<small>Pista: busca «ASN.1 BER SNMP encoding».</small></li><li>¿Qué es la VACM de SNMPv3 y cómo permite que un usuario vea solo algunas ramas del árbol?<small>Pista: busca «View-based Access Control Model <a href="https://www.rfc-editor.org/rfc/rfc3415" target="_blank" rel="noopener">RFC 3415</a>».</small></li><li>¿Qué significan los «engine ID» de SNMPv3 y por qué hay que conocerlos para recibir INFORM?<small>Pista: busca «SNMPv3 engineID discovery».</small></li><li>¿Qué fue MRTG y por qué el intervalo de cinco minutos se volvió un estándar de hecho?<small>Pista: busca «MRTG Tobi Oetiker historia».</small></li><li>¿Qué es un dBm y cómo se pasa de miliwatts a dBm?<small>Pista: busca «dBm decibelios milivatio fórmula».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.rfc-editor.org/rfc/rfc3416" target="_blank" rel="noopener">RFC 3416: las operaciones de SNMP versión 2 (inglés) <small>norma</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc2863" target="_blank" rel="noopener">RFC 2863: la MIB de interfaces (inglés) <small>norma</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc3414" target="_blank" rel="noopener">RFC 3414: el modelo de seguridad de SNMPv3 (inglés) <small>norma</small></a><a class="vid" href="https://docs.lextudio.com/snmpsim/" target="_blank" rel="noopener">Documentación de snmpsim, el simulador de agentes (inglés) <small>herramienta</small></a><a class="vid" href="https://aaramirez.github.io/telco/27-gestion-de-red.html" target="_blank" rel="noopener">Gestión de red, capítulo 27 de Cómo funciona un telco <small>lectura</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const t0=Date.now();
+  const up=()=>354240000+Math.floor((Date.now()-t0)/10);
+  const oc=(base,rate)=>()=>base+Math.floor((Date.now()-t0)/1000*rate);
+  const IF=[[1,'uplink-1',6,'10000',oc(31904551200177,95e6),oc(482477300000000,1.2e9)],[2,'uplink-2',6,'10000',oc(29611042318840,90e6),oc(455102990054112,1.1e9)],
+    [1001,'gpon 0/1/1',250,'2488',oc(88316220419,1.1e6),oc(12774009831120,30e6)],[1002,'gpon 0/1/2',250,'2488',oc(80021337702,0.9e6),oc(11502188004871,28e6)]];
+  const D=[];
+  const add=(oid,n,t,v)=>D.push({o:oid.split('.').map(Number),n,t,v});
+  add('1.3.6.1.2.1.1.1.0','sysDescr.0','STRING',()=>'"Marca A GPON OLT, software 4.2.1"');
+  add('1.3.6.1.2.1.1.2.0','sysObjectID.0','OID',()=>'1.3.6.1.4.1.32473.1.1.16');
+  add('1.3.6.1.2.1.1.3.0','sysUpTime.0','Timeticks',()=>up()+' ('+Math.floor(up()/8640000)+' días)');
+  add('1.3.6.1.2.1.1.4.0','sysContact.0','STRING',()=>'"NOC de Fibra Ejemplo"');
+  add('1.3.6.1.2.1.1.5.0','sysName.0','STRING',()=>'"OLT-NORTE-3"');
+  add('1.3.6.1.2.1.1.6.0','sysLocation.0','STRING',()=>'"Central Norte, sala 2"');
+  add('1.3.6.1.2.1.2.1.0','ifNumber.0','INTEGER',()=>'4');
+  IF.forEach(f=>add('1.3.6.1.2.1.2.2.1.2.'+f[0],'ifDescr.'+f[0],'STRING',()=>'"'+f[1]+'"'));
+  IF.forEach(f=>add('1.3.6.1.2.1.2.2.1.3.'+f[0],'ifType.'+f[0],'INTEGER',()=>String(f[2])));
+  IF.forEach(f=>add('1.3.6.1.2.1.2.2.1.5.'+f[0],'ifSpeed.'+f[0],'Gauge32',()=>f[3]==='10000'?'4294967295 (tope de 32 bits: mira ifHighSpeed)':String(+f[3]*1e6)));
+  IF.forEach(f=>add('1.3.6.1.2.1.2.2.1.8.'+f[0],'ifOperStatus.'+f[0],'INTEGER',()=>'1 (up)'));
+  IF.forEach(f=>add('1.3.6.1.2.1.2.2.1.10.'+f[0],'ifInOctets.'+f[0],'Counter32',()=>String(f[4]()%4294967296)));
+  IF.forEach(f=>add('1.3.6.1.2.1.2.2.1.16.'+f[0],'ifOutOctets.'+f[0],'Counter32',()=>String(f[5]()%4294967296)));
+  IF.forEach(f=>add('1.3.6.1.2.1.31.1.1.1.1.'+f[0],'ifName.'+f[0],'STRING',()=>'"'+f[1]+'"'));
+  IF.forEach(f=>add('1.3.6.1.2.1.31.1.1.1.6.'+f[0],'ifHCInOctets.'+f[0],'Counter64',()=>String(f[4]())));
+  IF.forEach(f=>add('1.3.6.1.2.1.31.1.1.1.10.'+f[0],'ifHCOutOctets.'+f[0],'Counter64',()=>String(f[5]())));
+  IF.forEach(f=>add('1.3.6.1.2.1.31.1.1.1.15.'+f[0],'ifHighSpeed.'+f[0],'Gauge32',()=>f[3]+' (Mbps)'));
+  [[1,41],[2,44]].forEach(c=>add('1.3.6.1.4.1.32473.1.2.1.1.2.'+c[0],'marcaA-tempTarjeta.'+c[0],'INTEGER',()=>String(c[1]+Math.round(Math.random()))+' (°C)'));
+  [[1,1,-2140],[1,2,-1987],[2,1,-2311]].forEach(r=>add('1.3.6.1.4.1.32473.1.2.2.1.4.'+r[0]+'.'+r[1],'marcaA-potenciaRxOnt.'+r[0]+'.'+r[1],'INTEGER',()=>r[2]+' (centésimas de dBm: '+(r[2]/100).toLocaleString('es')+' dBm)'));
+  const cmp=(a,b)=>{for(let i=0;i<Math.min(a.length,b.length);i++){if(a[i]!==b[i])return a[i]-b[i];}return a.length-b.length;};
+  D.sort((a,b)=>cmp(a.o,b.o));
+  const ARB=[['1.3.6.1.2.1','mgmt.mib-2',[['1.3.6.1.2.1.1','system',[['1.3.6.1.2.1.1.1','sysDescr'],['1.3.6.1.2.1.1.2','sysObjectID'],['1.3.6.1.2.1.1.3','sysUpTime'],['1.3.6.1.2.1.1.4','sysContact'],['1.3.6.1.2.1.1.5','sysName'],['1.3.6.1.2.1.1.6','sysLocation']]],
+      ['1.3.6.1.2.1.2','interfaces',[['1.3.6.1.2.1.2.1','ifNumber'],['1.3.6.1.2.1.2.2.1','ifTable → ifEntry',[['1.3.6.1.2.1.2.2.1.2','ifDescr'],['1.3.6.1.2.1.2.2.1.3','ifType'],['1.3.6.1.2.1.2.2.1.5','ifSpeed'],['1.3.6.1.2.1.2.2.1.8','ifOperStatus'],['1.3.6.1.2.1.2.2.1.10','ifInOctets'],['1.3.6.1.2.1.2.2.1.16','ifOutOctets']]]]],
+      ['1.3.6.1.2.1.31','ifMIB',[['1.3.6.1.2.1.31.1.1.1','ifXTable → ifXEntry',[['1.3.6.1.2.1.31.1.1.1.1','ifName'],['1.3.6.1.2.1.31.1.1.1.6','ifHCInOctets'],['1.3.6.1.2.1.31.1.1.1.10','ifHCOutOctets'],['1.3.6.1.2.1.31.1.1.1.15','ifHighSpeed']]]]]]],
+    ['1.3.6.1.4.1','private.enterprises',[['1.3.6.1.4.1.32473','ejemplo (marca A)',[['1.3.6.1.4.1.32473.1.2.1.1.2','tempTarjeta'],['1.3.6.1.4.1.32473.1.2.2.1.4','potenciaRxOnt']]]]]];
+  function html(n,abierto){
+    if(!n[2])return '<button type="button" class="n3a-hoja" data-oid="'+n[0]+'">'+n[1]+' <small>.'+n[0].split('.').pop()+'</small></button>';
+    return '<details'+(abierto?' open':'')+'><summary>'+n[1]+' <small>'+n[0]+'</small></summary>'+n[2].map(c=>html(c,false)).join('')+'</details>';
+  }
+  $('#n3a-arbol').innerHTML='<details open><summary>iso.org.dod.internet <small>1.3.6.1</small></summary>'+ARB.map(n=>html(n,false)).join('')+'</details>';
+  document.querySelectorAll('[id="03-lab-1"] .n3a-hoja').forEach(b=>b.addEventListener('click',()=>{$('#n3a-oid').value=b.dataset.oid;$('#n3a-oid').focus();}));
+  let pdus=0, log=[];
+  const parse=s=>s.trim().replace(/^\./,'').split('.').filter(x=>x!=='').map(Number);
+  const linea=d=>d.o.join('.')+'  '+d.n+' = '+d.t+': '+d.v();
+  function anota(txt){log.unshift(txt);$('#n3a-log').textContent=log.slice(0,40).join('\n');}
+  function salida(cls,a,b){$('#n3a-out').innerHTML='<span class="'+cls+'">'+a+'</span><span>'+b+'</span><span>Preguntas enviadas en esta sesión: '+pdus+'.</span>';}
+  const META='1.3.6.1.2.1.31.1.1.1.10.1';
+  function get(){
+    const o=parse($('#n3a-oid').value);if(!o.length||o.some(isNaN))return salida('warn','OID inválido','Escribe números separados por puntos.');
+    pdus++;const d=D.find(x=>cmp(x.o,o)===0);
+    if(d){anota('GET '+o.join('.')+'\n  → '+linea(d));
+      if(o.join('.')===META)salida('ok','¡Misión cumplida! '+d.n+' = '+d.v(),'Es el contador de 64 bits de bytes que salen por uplink-1. Pídelo otra vez en unos segundos: creció. La diferencia entre dos lecturas, por 8 y dividida por los segundos, es el tráfico.');
+      else salida('big',d.n+' = '+d.v(),'Tipo '+d.t+'.'+(d.t==='Counter32'?' Ojo: es un contador de 32 bits; en un enlace de 10 Gbps da la vuelta en 3,4 s.':''));}
+    else{const col=D.some(x=>cmp(x.o.slice(0,o.length),o)===0);const r=col?'noSuchInstance':'noSuchObject';anota('GET '+o.join('.')+'\n  → '+r);
+      salida('warn',r,col?'Ese OID es una columna o una rama, no un dato: le falta el índice. Usa GETNEXT para que el agente te diga cuál es la primera fila.':'El agente no tiene nada con ese OID.');}
+  }
+  function next(){
+    const o=parse($('#n3a-oid').value);if(o.some(isNaN))return;
+    pdus++;const d=D.find(x=>cmp(x.o,o)>0);
+    if(!d){anota('GETNEXT '+o.join('.')+'\n  → endOfMibView');return salida('warn','endOfMibView','No hay nada después: llegaste al final del árbol de este agente.');}
+    anota('GETNEXT '+o.join('.')+'\n  → '+linea(d));$('#n3a-oid').value=d.o.join('.');
+    salida('big','Siguiente: '+d.n+' = '+d.v(),'El agente devolvió el primer OID mayor que el que preguntaste, y la consola ya lo tiene cargado: aprieta GETNEXT otra vez para seguir. Así se recorre una tabla sin conocer sus índices.'+(d.o.join('.')===META?' Este es el contador de la misión: pídelo con GET.':''));
+  }
+  function walk(){
+    const o=parse($('#n3a-oid').value);if(o.some(isNaN))return;
+    const L=D.filter(x=>cmp(x.o.slice(0,o.length),o)===0);
+    pdus+=L.length+1;
+    anota('WALK '+o.join('.')+' ('+(L.length+1)+' GETNEXT)\n'+L.map(d=>'  → '+linea(d)).join('\n'));
+    salida('big','Walk: '+L.length+' datos con '+(L.length+1)+' preguntas','Un recorrido es GETNEXT repetido hasta que la respuesta se sale de la rama: la última pregunta trae un dato de otra rama y se descarta. Con GETBULK de 25 repeticiones habrían sido '+Math.max(1,Math.ceil((L.length+1)/25))+'.');
+  }
+  $('#n3a-get').addEventListener('click',get);$('#n3a-next').addEventListener('click',next);$('#n3a-walk').addEventListener('click',walk);
+  $('#n3a-borra').addEventListener('click',()=>{log=[];pdus=0;$('#n3a-log').textContent='';salida('big','Consola limpia','Elige una columna en el árbol o escribe un OID.');});
+  $('#n3a-oid').addEventListener('keydown',e=>{if(e.key==='Enter')get();});
+  salida('big','Listo para preguntar','Prueba primero GET con sysName.0, que ya está cargado. Después despliega ifMIB y busca el contador de la misión.');
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const GS=[0.01,0.02,0.05,0.1,0.2,0.3,0.5,0.75,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.25,7.5,7.75,8,8.2,8.4,8.6,8.8,9,9.1,9.2,9.3,9.4,9.5,9.6,9.7,9.8,9.9,9.95,10];
+  const IS=[10,30,60,120,300,600], IL=['10 s','30 s','1 min','2 min','5 min','10 min'];
+  const f=(x,d)=>x.toLocaleString('es',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
+  const fg=g=>g>=1?g.toLocaleString('es',{maximumFractionDigits:2})+' Gbps':(g*1000).toLocaleString('es',{maximumFractionDigits:0})+' Mbps';
+  let ini=Math.random();
+  function calc(){
+    const g=GS[+$('#n3b-g').value], T=IS[+$('#n3b-i').value], b=+$('#n3b-tipo').value;
+    $('#n3b-gv').textContent=fg(g);$('#n3b-iv').textContent=IL[+$('#n3b-i').value];
+    const MAX=b===32?4294967296:18446744073709551616, Bps=g*1e9/8, delta=Bps*T;
+    const c1=Math.floor(ini*(b===32?MAX:4.8e14)), tot=c1+delta;
+    const vueltas=Math.floor(tot/MAX), c2=b===32?tot%MAX:tot;
+    let dif=c2-c1, corr=false;
+    if(dif<0){dif+=MAX;corr=true;}
+    const calcG=dif*8/T/1e9, ok=Math.abs(calcG-g)<g*0.001+1e-9;
+    const vuelta=MAX*8/(g*1e9);
+    // gráfico
+    const X=t=>50+t/T*530, ytop=30, ybot=200;
+    let h='<line x1="50" y1="'+ybot+'" x2="580" y2="'+ybot+'" class="n3b-eje"/><line x1="50" y1="'+ytop+'" x2="50" y2="'+ybot+'" class="n3b-eje"/>';
+    h+='<text x="50" y="222" class="n3b-tx">lectura 1</text><text x="580" y="222" text-anchor="end" class="n3b-tx">lectura 2 · '+IL[+$('#n3b-i').value]+' después</text>';
+    if(b===32){
+      h+='<line x1="50" y1="'+ytop+'" x2="580" y2="'+ytop+'" class="n3b-max"/><text x="56" y="'+(ytop-8)+'" class="n3b-tx">máximo: 4.294.967.295</text>';
+      const Y=v=>ybot-v/MAX*(ybot-ytop);
+      if(vueltas>60){h+='<rect x="50" y="'+ytop+'" width="530" height="'+(ybot-ytop)+'" style="fill:var(--c-red);opacity:.18"/><text x="315" y="120" text-anchor="middle" class="n3b-lect">'+f(vueltas)+' vueltas: el contador es un borrón</text>';}
+      else{let d='M'+X(0)+' '+Y(c1),v=c1,t=0;
+        while(true){const tw=(MAX-v)/Bps;if(t+tw>=T){d+=' L'+X(T)+' '+Y(c2);break;}t+=tw;d+=' L'+X(t)+' '+ytop+' M'+X(t)+' '+ybot;v=0;}
+        h+='<path d="'+d+'" class="n3b-c"/>';}
+      h+='<circle cx="'+X(0)+'" cy="'+Y(c1)+'" r="6" class="n3b-lec"/><circle cx="'+X(T)+'" cy="'+Y(c2)+'" r="6" class="n3b-lec"/>';
+    }else{
+      h+='<path d="M'+X(0)+' 180 L'+X(T)+' 60" class="n3b-c"/><circle cx="'+X(0)+'" cy="180" r="6" class="n3b-lec"/><circle cx="'+X(T)+'" cy="60" r="6" class="n3b-lec"/>';
+      h+='<text x="60" y="'+(ytop+4)+'" class="n3b-tx">64 bits: en este rato el contador ni se acerca a su máximo</text>';
+    }
+    $('#n3b-svg').innerHTML=h;
+    const vt=vuelta>=3.15e7?f(vuelta/3.15e7)+' años':vuelta>=3600?f(vuelta/3600,1)+' h':vuelta>=60?f(vuelta/60,1)+' min':f(vuelta,1)+' s';
+    $('#n3b-out').innerHTML=
+      '<span>Lectura 1: '+f(c1)+'</span><span>Lectura 2: '+f(c2)+'</span>'+
+      '<span>Diferencia'+(corr?' (corregida: era negativa, el NMS suma 2³²)':'')+': '+f(dif)+' bytes</span>'+
+      '<span>(diferencia × 8) ÷ '+f(T)+' s = <b>'+fg(calcG)+'</b> · real: '+fg(g)+'</span>'+
+      '<span class="'+(ok?'ok':'warn')+'">'+(ok?'Cálculo correcto.':'Cálculo FALSO: el contador dio '+f(vueltas)+' vueltas entre lecturas y el NMS solo puede notar una.')+'</span>'+
+      '<span>Con este tráfico, el contador de '+b+' bits da la vuelta cada '+vt+'.</span>';
+  }
+  ['#n3b-g','#n3b-i','#n3b-tipo'].forEach(s=>$(s).addEventListener('input',calc));
+  $('#n3b-tipo').addEventListener('change',calc);
+  $('#n3b-otra').addEventListener('click',()=>{ini=Math.random();calc();});
+  calc();
+})();
+</script>
+</body>
+</html>

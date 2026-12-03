@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>El NOC · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="el-noc">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 12 DE 13</span><h1>El NOC por dentro: turnos, procedimientos y comunicación</h1><p class="lede">A las 00:14 de un miércoles, una retroexcavadora deja sin servicio a doce mil clientes. Este capítulo sigue esa noche minuto a minuto para mostrar cómo se organiza un NOC: quién vigila, quién coordina, quién diagnostica, quién avisa y cómo se aprende después sin buscar culpables.</p></header>
+<section><div class="prose"><p>Miércoles, 00:14:03. En una avenida de la ciudad, una empresa constructora trabaja de noche para no cortar el tránsito. Una retroexcavadora baja la pala un metro más de lo previsto y parte un cable de fibra. Por ese cable van los dos enlaces que unen la central Sur de Fibra Ejemplo con el centro de datos, uno hacia <code>CORE-1</code> y otro hacia <code>CORE-2</code>. En un segundo, los unos doce mil clientes de la central Sur se quedan sin Internet y sin teléfono.</p><p>A seis kilómetros de ahí, en el <b>NOC</b> (<i>Network Operations Center</i>, centro de operaciones de red), la pantalla grande se pone roja. En dos minutos llegan al NMS 3.214 eventos. Los equipos de la central Sur no se rompieron: siguen encendidos, pero nadie puede llegar a ellos. Lo que pase en las próximas cuatro horas depende menos de la tecnología que de cómo está organizado ese cuarto: quién está despierto, qué procedimiento tiene a mano, a quién llama, quién le habla al centro de atención y quién toma las decisiones.</p><p>Los capítulos anteriores explicaron las piezas: la correlación que reduce los 3.214 eventos a una causa (capítulo 7), las notificaciones que despiertan a la persona correcta (capítulo 8) y el ticket que reúne las llamadas de los clientes (capítulo 11). Este capítulo junta todo y sigue la noche de punta a punta. Si quieres el panorama general del NOC antes de entrar al detalle, el <a href="https://aaramirez.github.io/telco/31-el-noc.html" target="_blank" rel="noopener">capítulo 31 de «Cómo funciona un telco»</a> lo presenta en una lectura corta.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en la central de bomberos de una ciudad. Hay operadores que atienden las llamadas día y noche, cada uno con un protocolo para cada tipo de emergencia. Cuando el incendio es grande, llega un jefe que <b>no apaga el fuego</b>: coordina. Decide qué unidades entran, quién habla con la prensa y cuándo se pide refuerzo. Los bomberos que están en la manguera no tienen que pensar en la prensa. Y al día siguiente se reúnen a revisar qué pasó, no para buscar al culpable, sino para que el próximo incendio salga mejor.</p></div></section>
+<section><h2>Niveles, turnos de 24 horas y relevo</h2><div class="prose"><p>Un NOC se organiza por <b>niveles</b> (<i>tiers</i>): cada nivel resuelve lo que puede y pasa al siguiente lo que no. Los nombres varían entre operadores, pero la idea es la misma:</p><ul><li><b>Nivel 1</b> (<i>Tier 1</i>, N1): los operadores que vigilan las pantallas las 24 horas. Reconocen las alarmas, siguen los procedimientos escritos, hacen las pruebas básicas, abren y actualizan tickets y avisan. Daniela, la operadora del turno de noche, es N1.</li><li><b>Nivel 2</b> (N2): ingenieros del NOC que saben más de cada tecnología. Diagnostican lo que el procedimiento no cubre y pueden tocar configuraciones con permiso.</li><li><b>Nivel 3</b> (N3): los especialistas de ingeniería: transporte, core, acceso, energía. Fuera de horario están de <b>guardia</b> (<i>on-call</i>) desde su casa, como Rodrigo esta semana, guardia de transporte.</li><li><b>Nivel 4</b>: el fabricante del equipo, con su propio soporte y sus propios plazos.</li></ul><p>El NOC no duerme, así que se organiza en <b>turnos</b> (<i>shifts</i>). En Fibra Ejemplo son dos turnos de doce horas, de 07:00 a 19:00 y de 19:00 a 07:00, cubiertos por cuatro equipos que rotan para que nadie trabaje siempre de noche. Por eso Daniela estaba en el NOC el lunes a las 21:40, cuando se saturó el enlace de la <code>OLT-NORTE-3</code>, y está ahora, el miércoles a medianoche. Arriba de los turnos hay una <b>jefa de turno</b> que responde por lo que pasa en el NOC. En los incidentes mayores, fuera de su horario, también está de guardia: Beatriz, esta semana.</p></div><figure class="fig fig-esquema" id="12-diagrama-1"><div class="lienzo"><svg viewBox="0 0 960 470" style="min-width:740px" role="img" aria-label="Niveles y turnos del NOC. A la izquierda, una escalera de cuatro niveles: nivel 1 vigila y sigue procedimientos, nivel 2 diagnostica, nivel 3 son los especialistas de guardia y nivel 4 el fabricante; las flechas hacia arriba son escalamientos con su tiempo típico. A la derecha, un reloj de 24 horas partido en dos turnos de doce horas, de 07:00 a 19:00 y de 19:00 a 07:00, con el relevo de quince minutos en cada cambio. Sobre el reloj, los cuatro problemas de la semana en su hora: lunes 21:40, martes 14:05, miércoles 00:14 y viernes 19:30; tres caen en el turno de noche.">
+  <defs>
+    <marker id="n121-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+  </defs>
+
+  
+  <text x="20" y="30" class="t t-xs t-b t-m">NIVELES: QUIÉN RESUELVE QUÉ</text>
+  <g class="t">
+    <rect x="20" y="360" width="400" height="70" rx="10" class="c-red"/>
+    <text x="36" y="386" class="t-b">N1 · operadores del NOC (Daniela)</text>
+    <text x="36" y="406" class="t-s">vigilan 24 h, reconocen, siguen runbooks,</text><text x="36" y="421" class="t-s">abren tickets y avisan</text>
+    <rect x="60" y="270" width="360" height="66" rx="10" class="caja"/>
+    <text x="76" y="296" class="t-b">N2 · ingenieros del NOC</text>
+    <text x="76" y="316" class="t-s">diagnostican lo que el runbook no cubre</text>
+    <rect x="100" y="180" width="320" height="66" rx="10" class="c-tra"/>
+    <text x="116" y="206" class="t-b">N3 · especialistas de guardia</text>
+    <text x="116" y="226" class="t-s">transporte (Rodrigo), core, acceso, energía</text>
+    <rect x="140" y="90" width="280" height="66" rx="10" class="d-inet"/>
+    <text x="156" y="116" class="t-b">N4 · fabricante</text>
+    <text x="156" y="136" class="t-s">soporte con sus propios plazos</text>
+  </g>
+  <g class="t t-s">
+    <path d="M40 358V250M80 268V160M120 178V80" class="ln" style="stroke-width:1.8" marker-end="url(#n121-fl)"/>
+    <text x="30" y="256" text-anchor="end" class="t-m" transform="rotate(-90 30 256)">minutos</text>
+  </g>
+  <text x="20" y="455" class="t t-s t-m">Cada flecha es un escalamiento: cuanto más arriba, más sabe y más tarda en llegar.</text>
+
+  
+  <text x="520" y="30" class="t t-xs t-b t-m">TURNOS DE 12 HORAS Y RELEVO</text>
+  <g transform="translate(700 240)">
+    <path d="M164.2 44 A170 170 0 0 1 -164.2 -44 L0 0Z" class="c-enl"/>
+    <path d="M-164.2 -44 A170 170 0 0 1 164.2 44 L0 0Z" class="c-tra"/>
+    <circle r="62" class="caja"/>
+    <text y="-6" text-anchor="middle" class="t t-b">24 h</text>
+    <text y="14" text-anchor="middle" class="t t-s t-m">4 equipos</text>
+    <text y="30" text-anchor="middle" class="t t-s t-m">que rotan</text>
+    <text x="0" y="-100" text-anchor="middle" class="t t-b">noche 19:00–07:00</text>
+    <text x="0" y="110" text-anchor="middle" class="t t-b">día 07:00–19:00</text>
+    <text x="0" y="-178" text-anchor="middle" class="t t-s t-m">00:00</text>
+    <text x="0" y="190" text-anchor="middle" class="t t-s t-m">12:00</text>
+    <circle cx="164.2" cy="44" r="7" class="pkt"/><text x="176" y="48" class="t t-s">relevo 07:00</text>
+    <circle cx="-164.2" cy="-44" r="7" class="pkt"/><text x="-176" y="-40" text-anchor="end" class="t t-s">relevo 19:00</text>
+    <g class="t t-s">
+      <circle cx="-97.5" cy="-139.3" r="5" class="pkt"/><text x="-104" y="-150" text-anchor="end">lun 21:40</text>
+      <circle cx="10.4" cy="-169.7" r="5" class="pkt"/><text x="20" y="-176">mié 00:14</text>
+      <circle cx="-157" cy="-65" r="5" class="pkt"/><text x="-166" y="-74" text-anchor="end">vie 19:30</text>
+      <circle cx="-88.2" cy="145.3" r="5" class="pkt"/><text x="-96" y="162" text-anchor="end">mar 14:05</text>
+    </g>
+  </g>
+  <text x="520" y="440" class="t t-s">● problemas de la semana: tres de cuatro en el turno de noche</text>
+  <text x="520" y="458" class="t t-s t-m">(el viernes 19:30, recién empezado el turno de noche)</text>
+</svg></div><figcaption><b>Niveles y turnos del NOC.</b> A la izquierda, una escalera de cuatro niveles: N1 vigila y sigue procedimientos, N2 diagnostica, N3 son los especialistas de guardia y N4 el fabricante; las flechas hacia arriba son escalamientos y llevan el tiempo típico de cada paso. A la derecha, un reloj de 24 horas partido en dos turnos de doce, de día y de noche, con el relevo de quince minutos marcado a las 07:00 y a las 19:00. Debajo del reloj, los cuatro problemas de la semana puestos en su hora: tres caen en el turno de noche.</figcaption></figure><div class="prose"><h3>El relevo</h3><p>El momento más frágil de un turno es el cambio. Lo que una persona sabe y no escribió se pierde cuando se va a dormir. Por eso el <b>relevo</b> (<i>handover</i>) tiene reglas: los turnos se superponen quince minutos, y el que sale entrega por escrito, con el que entra al lado, una lista corta:</p><ul><li><b>Incidentes abiertos</b>: qué pasa, quién lo tiene, cuál es el siguiente paso y a qué hora es la próxima actualización.</li><li><b>Lo que se está vigilando</b>: algo que no es incidente todavía, como el enlace de la <code>OLT-NORTE-3</code>, que vuelve a subir cada noche.</li><li><b>Trabajos programados</b>: las ventanas de mantenimiento del turno que empieza.</li><li><b>Lo raro</b>: lo que no encaja en ninguna categoría y conviene mirar.</li></ul><p>El relevo del miércoles a las 07:00 fue largo: el incidente estaba resuelto, pero quedaban la reunión de análisis por agendar, el aviso a los clientes por SMS a las 07:00 y las fibras restantes del cable, que la cuadrilla terminó de empalmar a las 06:30.</p></div></section>
+<section><h2>Procedimientos escritos (<i>runbooks</i>)</h2><div class="prose"><p>A las 00:15, Daniela tiene delante una alarma crítica que la correlación marcó como causa: «central Sur aislada: caídos los dos enlaces hacia el centro de datos». No tiene que inventar qué hacer. Abre el <b>procedimiento</b> que corresponde a esa alarma, lo que en la industria se llama <b><i>runbook</b></i> («libro de corrida»): una guía paso a paso, escrita de antemano, para una situación conocida.</p><p>Un buen runbook es corto y concreto. El de «central aislada» de Fibra Ejemplo dice, resumido:</p><ol class="steps"><li><span>Reconoce la alarma en el NMS para que el sistema sepa que alguien la tiene.</span></li><li><span>Comprueba que no es una ventana de mantenimiento programada.</span></li><li><span>Haz ping desde <code>CORE-1</code> y desde <code>CORE-2</code> hacia la <code>AGR-SUR-1</code>. Si ninguna responde, la central está aislada.</span></li><li><span>Mira en el <b>RADIUS</b> (<i>Remote Authentication Dial-In User Service</i>, el servidor que autoriza a cada cliente) si dejaron de llegar los registros de los BNG de la central: si dejaron de llegar, los clientes están afectados.</span></li><li><span>Si los dos enlaces cayeron a la vez y hay clientes afectados, <b>es un incidente mayor</b>: llama a la jefa de turno de guardia y confirma que la guardia de transporte recibió el aviso.</span></li><li><span>Avisa al supervisor del centro de atención con el texto de la plantilla A.</span></li><li><span>Anota cada paso en el ticket con su hora.</span></li></ol><p>Tres cosas hacen bueno a un runbook. <b>Está atado a la alarma</b>: el NMS muestra el enlace al procedimiento junto a la alarma, y nadie lo busca en una carpeta a medianoche. <b>Dice cuándo parar</b>: «si los dos enlaces cayeron a la vez, escala», en vez de dejar al operador probando solo. Y <b>se corrige después de cada uso</b>: si un paso no sirvió o faltó otro, se cambia esa misma semana.</p><p>Algunos pasos de un runbook son tan mecánicos que una máquina los puede hacer: el ping desde los dos routers, la consulta al RADIUS, el aviso a atención. Ese es el camino hacia las respuestas automáticas del capítulo 13.</p></div></section>
+<section><h2>El incidente mayor: quién coordina, quién diagnostica y quién comunica</h2><div class="prose"><p>Un <b>incidente mayor</b> (<i>major incident</i>) es el que afecta a muchos clientes o a un servicio crítico, y se maneja con reglas especiales: más gente, roles definidos y comunicación a horario. Declararlo es una decisión, y conviene tomarla temprano. Un incidente mayor que se declara de más se cierra en media hora sin daño; uno que no se declara a tiempo pierde la primera hora, que es la más valiosa.</p><p>La regla central viene de los bomberos, que la ordenaron en los años setenta en el <b>sistema de comando de incidentes</b>: <b>separar los roles</b>. Si la misma persona diagnostica, coordina y atiende el teléfono, hace las tres cosas mal. Los nombres cambian entre empresas; en Fibra Ejemplo son cuatro:</p><ul><li><b>Coordinación</b> (<i>incident commander</i>, comandante del incidente): Beatriz. No toca equipos. Decide quién hace qué, pide refuerzos, aprueba lo que se comunica y lleva el reloj de las actualizaciones.</li><li><b>Diagnóstico y reparación</b> (<i>operations lead</i>, líder técnico): Rodrigo, con la cuadrilla y los especialistas que haga falta llamar. Su único trabajo es encontrar la causa y devolver el servicio.</li><li><b>Comunicación</b> (<i>communications lead</i>): en un incidente chico, la misma coordinadora; en uno grande, otra persona. Escribe los avisos para el centro de atención, la página de estado y los clientes empresa.</li><li><b>Registro</b> (<i>scribe</i>, escriba): Daniela. Anota en el ticket cada hallazgo, cada decisión y cada hora, y sigue vigilando el resto de la red, que esa noche también existe.</li></ul></div><figure class="fig fig-esquema" id="12-diagrama-2"><div class="lienzo"><svg viewBox="0 0 960 470" style="min-width:740px" role="img" aria-label="Los roles del incidente mayor. En el centro, Beatriz en la coordinación. Unidos a ella, tres roles: diagnóstico, con Rodrigo, la cuadrilla de planta externa y el especialista que haga falta; comunicación, con los avisos al centro de atención, la página de estado y los clientes empresa; y registro, con Daniela, que escribe la línea de tiempo y vigila el resto de la red. Afuera, quienes reciben información pero no deciden: la gerencia, el centro de atención y los clientes. Las órdenes van hacia adentro del círculo y los avisos hacia afuera.">
+  <defs>
+    <marker id="n122-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n122-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+  </defs>
+  <circle cx="400" cy="235" r="205" class="d-oper" style="fill-opacity:.25"/>
+  <text x="400" y="52" text-anchor="middle" class="t t-xs t-b k-oper">EL PUENTE · VIDEOLLAMADA, CHAT Y TICKET</text>
+
+  
+  <rect x="310" y="195" width="180" height="80" rx="12" class="c-apl"/>
+  <text x="400" y="222" text-anchor="middle" class="t t-b">Coordinación</text>
+  <text x="400" y="242" text-anchor="middle" class="t t-s">Beatriz · decide, pide refuerzos,</text>
+  <text x="400" y="258" text-anchor="middle" class="t t-s">aprueba avisos, lleva el reloj</text>
+
+  
+  <rect x="290" y="72" width="220" height="74" rx="12" class="c-tra"/>
+  <text x="400" y="98" text-anchor="middle" class="t t-b">Diagnóstico y reparación</text>
+  <text x="400" y="118" text-anchor="middle" class="t t-s">Rodrigo, la cuadrilla y el</text>
+  <text x="400" y="134" text-anchor="middle" class="t t-s">especialista que haga falta</text>
+  
+  <rect x="236" y="320" width="200" height="74" rx="12" class="c-red"/>
+  <text x="336" y="346" text-anchor="middle" class="t t-b">Registro</text>
+  <text x="336" y="366" text-anchor="middle" class="t t-s">Daniela · línea de tiempo,</text>
+  <text x="336" y="382" text-anchor="middle" class="t t-s">vigila el resto de la red</text>
+  
+  <rect x="466" y="320" width="190" height="74" rx="12" class="c-enl"/>
+  <text x="561" y="346" text-anchor="middle" class="t t-b">Comunicación</text>
+  <text x="561" y="366" text-anchor="middle" class="t t-s">textos para atención,</text>
+  <text x="561" y="382" text-anchor="middle" class="t t-s">estado y clientes empresa</text>
+
+  <g class="t t-s">
+    <path d="M400 193V148" class="ln s-apl" style="stroke-width:2" marker-end="url(#n122-fl-apl)"/>
+    <text x="408" y="176">órdenes</text>
+    <path d="M370 277L346 318" class="ln s-apl" style="stroke-width:2" marker-end="url(#n122-fl-apl)"/>
+    <path d="M430 277L540 318" class="ln s-apl" style="stroke-width:2" marker-end="url(#n122-fl-apl)"/>
+    <path d="M512 108C600 108 600 200 492 225" class="ln ln-d" style="stroke-width:1.6" marker-end="url(#n122-fl)"/>
+    <text x="580" y="160">hallazgos</text>
+  </g>
+
+  
+  <g class="t t-s">
+    <rect x="700" y="80" width="230" height="64" rx="10" class="caja"/>
+    <text x="714" y="106" class="t-b">Gerencia</text><text x="714" y="126" class="t-m">impacto, causa y hora estimada</text>
+    <rect x="700" y="200" width="230" height="64" rx="10" class="caja"/>
+    <text x="714" y="226" class="t-b">Centro de atención</text><text x="714" y="246" class="t-m">texto para leer al cliente</text>
+    <rect x="700" y="320" width="230" height="64" rx="10" class="caja"/>
+    <text x="714" y="346" class="t-b">Clientes</text><text x="714" y="366" class="t-m">mensaje grabado, estado, app</text>
+    <path d="M658 340C680 300 680 150 698 112M658 350C680 330 680 240 698 232M658 357H698" class="ln" style="stroke-width:1.6" marker-end="url(#n122-fl)"/>
+    <text x="700" y="420" class="t-m">reciben avisos a horario,</text>
+    <text x="700" y="436" class="t-m">no deciden dentro del puente</text>
+  </g>
+</svg></div><figcaption><b>Los roles del incidente mayor.</b> En el centro, Beatriz en la coordinación. A su alrededor, tres roles unidos a ella: diagnóstico (Rodrigo, con la cuadrilla de planta externa y el especialista que haga falta), comunicación (los avisos al centro de atención, la página de estado y los clientes empresa) y registro (Daniela, que escribe la línea de tiempo y vigila el resto de la red). Afuera del círculo, quienes reciben información pero no deciden: la gerencia, el centro de atención y los clientes. Cada flecha dice qué viaja por ella: órdenes hacia adentro, avisos hacia afuera.</figcaption></figure><div class="prose"><p>Todos los participantes se juntan en un <b>puente</b> (<i>bridge</i>): una videollamada o una sala de chat abierta mientras dure el incidente, más el ticket como registro oficial. La regla del puente es simple: se habla para informar un hallazgo o pedir una decisión, y la coordinadora resume cada media hora.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Los roles de un incidente en una guía pública</h3></div><p>PagerDuty, una empresa que vende herramientas de guardias, publica gratis la guía de respuesta a incidentes que usa su propio equipo. Vas a leer cómo reparte los roles.</p><ol class="steps"><li><span>Abre <a href="https://response.pagerduty.com/before/different_roles/" target="_blank" rel="noopener">la página de roles de la guía</a> y busca el <i>Incident Commander</i>, el <i>Scribe</i>, el <i>Subject Matter Expert</i> y los <i>Liaison</i>.</span></li><li><span>Para cada uno, anota en una frase qué hace y qué <b>no</b> hace.</span></li><li><span>Abre <a href="https://response.pagerduty.com/training/incident_commander/" target="_blank" rel="noopener">la guía del comandante del incidente</a> y busca qué dice sobre si el comandante debe arreglar el problema él mismo.</span></li></ol><p><b>Qué observar:</b> los roles son casi los mismos de Fibra Ejemplo con otros nombres: el <i>Incident Commander</i> es Beatriz, el <i>Subject Matter Expert</i> es Rodrigo, el <i>Scribe</i> es Daniela y los <i>Liaison</i> son la comunicación hacia adentro y hacia afuera. La guía insiste en que el comandante no diagnostica: si se pone a arreglar, nadie coordina. Está pensada para servicios de software, pero la lógica es la misma en una red.</p></div><div class="prose"><h3>La noche del miércoles, minuto a minuto</h3><p>Así se vio la noche en el ticket <code>INC-24117</code>, que Daniela fue escribiendo:</p><div class="tbl"><table><thead><tr><th>Hora</th><th>Qué pasó</th></tr></thead><tbody><tr><td>00:14</td><td>Se corta el cable de los dos enlaces de la central Sur (primeros avisos a las 00:14:03). 3.214 eventos en dos minutos.</td></tr><tr><td>00:15</td><td>La correlación reduce 302 alarmas a una causa: central Sur aislada, con 300 alarmas colgando.</td></tr><tr><td>00:16</td><td>El NMS abre el ticket <code>INC-24117</code> y avisa a Rodrigo y a Beatriz.</td></tr><tr><td>00:17</td><td>Daniela reconoce la alarma y abre el runbook.</td></tr><tr><td>00:21</td><td>Daniela confirma: los dos enlaces caídos, sin registros de los BNG de la central Sur en el RADIUS.</td></tr><tr><td>00:22</td><td>Beatriz declara el incidente mayor y abre el puente.</td></tr><tr><td>00:25</td><td>Rodrigo se conecta desde su casa.</td></tr><tr><td>00:30</td><td>Aviso al centro de atención, mensaje grabado para los clientes de la zona y página de estado. Próxima actualización: 01:00.</td></tr><tr><td>00:40</td><td>Rodrigo: los dos enlaces cayeron en el mismo segundo, así que el corte es físico y en un tramo común. Pide una orden de trabajo para la cuadrilla de planta externa de guardia.</td></tr><tr><td>01:00</td><td>Actualización: causa identificada, cuadrilla en camino.</td></tr><tr><td>01:10</td><td>La cuadrilla mide con OTDR desde la central Sur: corte del cable a 4,8 km, donde está la obra vial.</td></tr><tr><td>01:20</td><td>La cuadrilla llega a la obra y confirma el cable cortado.</td></tr><tr><td>01:30</td><td>Actualización: restablecimiento estimado a las 04:30. Próxima actualización: 02:30.</td></tr><tr><td>02:30</td><td>Actualización: empalme en curso, se mantiene el estimado.</td></tr><tr><td>03:41</td><td>Las fibras de la troncal quedan empalmadas. Los enlaces suben y las sesiones de los clientes vuelven a los BNG.</td></tr><tr><td>04:05</td><td>Rodrigo confirma tráfico y sesiones normales. Aviso de restablecimiento en la página de estado y en la app.</td></tr><tr><td>04:10</td><td>Beatriz cierra el incidente mayor. El ticket padre y sus hijos pasan a resueltos.</td></tr><tr><td>07:00</td><td>SMS de servicio restablecido a los clientes que llamaron, a una hora en que no despierta a nadie.</td></tr></tbody></table></div></div><figure class="fig fig-flujo" id="12-diagrama-3"><div class="lienzo"><svg viewBox="0 0 1000 680" style="min-width:800px" role="img" aria-label="El incidente mayor del miércoles, de 00:14 a 04:10. Participantes: el NMS, Daniela, Beatriz, Rodrigo, la cuadrilla y el centro de atención con los clientes. Uno, 00:15, el NMS correlaciona y avisa. Dos, 00:17 a 00:21, Daniela reconoce y confirma con el runbook. Tres, 00:22, Beatriz declara el incidente mayor y abre el puente; Rodrigo se conecta a las 00:25. Cuatro, 00:40, Rodrigo diagnostica un corte físico en un tramo común y cinco pide la cuadrilla. Seis, desde las 00:30, Beatriz avisa al centro de atención y a los clientes con actualizaciones cada hora. Siete, 01:10, la cuadrilla ubica el corte con el OTDR a 4,8 kilómetros y ocho empalma hasta las 03:41. Nueve, el NMS ve los enlaces arriba y Rodrigo confirma. Diez, 04:10, Beatriz cierra y se avisa a todos. A la derecha, las fases detectar, movilizar, diagnosticar, reparar y cerrar.">
+  <defs>
+    <marker id="n123-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n123-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n123-fl-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-red)"/></marker>
+    <marker id="n123-fl-fis" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-fis)"/></marker>
+  </defs>
+
+  <g class="t t-b" text-anchor="middle">
+    <rect x="60" y="12" width="110" height="46" rx="10" class="c-red"/><text x="115" y="40">NMS</text>
+    <rect x="195" y="12" width="110" height="46" rx="10" class="caja"/><text x="250" y="34">Daniela</text><text x="250" y="50" class="t-s t-m" style="font-weight:400">N1 · registro</text>
+    <rect x="330" y="12" width="120" height="46" rx="10" class="c-apl"/><text x="390" y="34">Beatriz</text><text x="390" y="50" class="t-s" style="font-weight:400">coordinación</text>
+    <rect x="475" y="12" width="110" height="46" rx="10" class="c-tra"/><text x="530" y="34">Rodrigo</text><text x="530" y="50" class="t-s" style="font-weight:400">diagnóstico</text>
+    <rect x="615" y="12" width="110" height="46" rx="10" class="c-fis"/><text x="670" y="40">Cuadrilla</text>
+    <rect x="750" y="12" width="120" height="46" rx="10" class="c-enl"/><text x="810" y="34">Atención</text><text x="810" y="50" class="t-s" style="font-weight:400">y clientes</text>
+  </g>
+  <g>
+    <line x1="115" y1="58" x2="115" y2="640" class="vida"/>
+    <line x1="250" y1="58" x2="250" y2="640" class="vida"/>
+    <line x1="390" y1="58" x2="390" y2="640" class="vida"/>
+    <line x1="530" y1="58" x2="530" y2="640" class="vida"/>
+    <line x1="670" y1="58" x2="670" y2="640" class="vida"/>
+    <line x1="810" y1="58" x2="810" y2="640" class="vida"/>
+  </g>
+
+  <g class="t t-s">
+    
+    <g class="t-mono t-b">
+      <text x="8" y="96">00:15</text><text x="8" y="146">00:21</text><text x="8" y="196">00:22</text><text x="8" y="246">00:30</text>
+      <text x="8" y="296">00:40</text><text x="8" y="356">01:10</text><text x="8" y="416">01:30</text><text x="8" y="476">03:41</text>
+      <text x="8" y="536">04:05</text><text x="8" y="596">04:10</text>
+    </g>
+    
+    <path d="M115 92H248M115 100L388 102" class="ln s-red" style="stroke-width:2" marker-end="url(#n123-fl-red)"/>
+    <text x="124" y="86">① una causa: central Sur aislada · avisos</text>
+    
+    <rect x="236" y="116" width="28" height="36" rx="4" class="caja"/>
+    <text x="270" y="140">② reconoce y confirma con el runbook</text>
+    
+    <path d="M250 180H388" class="ln" style="stroke-width:2" marker-end="url(#n123-fl)"/>
+    <path d="M390 192H528" class="ln s-apl" style="stroke-width:2" marker-end="url(#n123-fl-apl)"/>
+    <text x="400" y="184">③ incidente mayor · puente</text>
+    <text x="536" y="200" class="t-m">conectado 00:25</text>
+    
+    <path d="M390 242H808" class="ln s-enl" style="stroke-width:2.2" marker-end="url(#n123-fl)"/>
+    <text x="540" y="236">⑥ aviso a atención, mensaje grabado, estado</text>
+    
+    <rect x="516" y="262" width="28" height="40" rx="4" class="c-tra"/>
+    <text x="400" y="282" text-anchor="end">④ corte físico, tramo común</text>
+    <path d="M530 312H668" class="ln s-tra" style="stroke-width:2" marker-end="url(#n123-fl)"/>
+    <text x="540" y="306">⑤ pide la cuadrilla</text>
+    
+    <rect x="656" y="330" width="28" height="36" rx="4" class="c-fis"/>
+    <text x="692" y="346">⑦ OTDR: corte</text><text x="692" y="362">a 4,8 km</text>
+    <path d="M670 372H532" class="ln s-fis ln-d" style="stroke-width:1.8" marker-end="url(#n123-fl-fis)"/>
+    
+    <path d="M390 412H808" class="ln s-enl ln-d" style="stroke-width:1.8" marker-end="url(#n123-fl)"/>
+    <text x="400" y="406">estimado 04:30 · próxima actualización 02:30</text>
+    
+    <rect x="656" y="380" width="28" height="90" rx="4" class="c-fis" style="fill-opacity:.6"/>
+    <text x="692" y="446">⑧ empalme</text>
+    
+    <path d="M115 472H528" class="ln s-red" style="stroke-width:2" marker-end="url(#n123-fl-red)"/>
+    <text x="124" y="466">⑨ enlaces arriba, sesiones vuelven</text>
+    <rect x="516" y="484" width="28" height="56" rx="4" class="c-tra"/>
+    <text x="400" y="516" text-anchor="end">verifica tráfico y sesiones</text>
+    <path d="M390 532H808" class="ln s-enl" style="stroke-width:2.2" marker-end="url(#n123-fl)"/>
+    <text x="560" y="526">aviso de restablecimiento</text>
+    
+    <rect x="376" y="570" width="28" height="36" rx="4" class="c-apl"/>
+    <text x="412" y="594">⑩ cierra el incidente mayor; ticket padre e hijos resueltos</text>
+  </g>
+
+  <g class="t t-xs t-b">
+    <path d="M900 80v26" class="ln s-red" style="stroke-width:3"/><text x="908" y="92" class="k-red">DETECTAR</text><text x="908" y="106" class="t-m">1 min</text>
+    <path d="M900 120v80" class="ln s-apl" style="stroke-width:3"/><text x="908" y="156" class="k-apl">MOVILIZAR</text><text x="908" y="170" class="t-m">10 min</text>
+    <path d="M900 214v100" class="ln s-tra" style="stroke-width:3"/><text x="908" y="262" class="k-tra">DIAGNOSTICAR</text><text x="908" y="276" class="t-m">18 min</text>
+    <path d="M900 328v150" class="ln s-fis" style="stroke-width:3"/><text x="908" y="400" class="k-fis">REPARAR</text><text x="908" y="414" class="t-m">3 h</text>
+    <path d="M900 492v112" class="ln s-enl" style="stroke-width:3"/><text x="908" y="546" class="k-enl">CERRAR</text><text x="908" y="560" class="t-m">29 min</text>
+  </g>
+  <text x="500" y="664" text-anchor="middle" class="t t-s t-m">La comunicación (verde) corre en paralelo al diagnóstico: no espera a conocer la causa.</text>
+</svg></div><figcaption><b>El incidente mayor del miércoles.</b> Seis participantes arriba: el NMS, Daniela, Beatriz, Rodrigo, la cuadrilla y el centro de atención con los clientes; el tiempo corre hacia abajo, de 00:14 a 04:10. ① El NMS correlaciona y avisa. ② Daniela reconoce y confirma con el runbook. ③ Beatriz declara el incidente mayor y abre el puente. ④ Rodrigo diagnostica un corte físico en un tramo común y ⑤ pide la cuadrilla. ⑥ Beatriz avisa al centro de atención y a los clientes, con actualizaciones cada hora. ⑦ La cuadrilla ubica el corte con el OTDR y ⑧ empalma. ⑨ El NMS ve los enlaces arriba, Rodrigo confirma y ⑩ Beatriz cierra y se avisa a todos. A la derecha, las fases: detectar, movilizar, diagnosticar, reparar y cerrar, con su duración.</figcaption></figure><div class="prose"><p>Ahora te toca a ti. En el laboratorio tomas las decisiones de esa noche; cada una mueve el reloj, las llamadas al centro de atención y los minutos sin servicio.</p></div><div class="lab" id="12-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Una noche en el NOC</h3></div><p class="hint">Maneja el corte troncal del miércoles de punta a punta. En cada paso eliges qué hacer: cómo leer la tormenta, si declarar el incidente mayor, a quién llamar, qué comunicar y cuándo cerrar. Mira el reloj, los clientes afectados y las llamadas que entran. Al final, compara tu noche con la del ticket.</p><style>
+[id="12-lab-1"] .n12a-paso{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card);display:grid;gap:8px}
+[id="12-lab-1"] .n12a-paso h4{margin:0;font:700 .95rem var(--f-display)}
+[id="12-lab-1"] .n12a-paso p{margin:0}
+[id="12-lab-1"] .n12a-ops{display:grid;gap:6px}
+[id="12-lab-1"] .n12a-ops button{text-align:left;font-weight:500;line-height:1.35}
+[id="12-lab-1"] .n12a-fb{border-left:4px solid var(--accent);background:var(--accent-soft);padding:8px 10px;border-radius:0 6px 6px 0}
+[id="12-lab-1"] .n12a-fb.mal{border-color:var(--warm);background:var(--warm-soft)}
+[id="12-lab-1"] .n12a-fb.bien{border-color:var(--good);background:var(--good-soft)}
+[id="12-lab-1"] svg{width:100%;height:auto;display:block;font-family:var(--f-display)}
+[id="12-lab-1"] svg .tx{fill:var(--ink);font-size:12px}
+[id="12-lab-1"] svg .tm{fill:var(--muted);font-size:11px}
+[id="12-lab-1"] svg .eje{stroke:var(--line);stroke-width:1}
+[id="12-lab-1"] svg .ref{fill:var(--grid)}
+[id="12-lab-1"] svg .yo{fill:var(--warm)}
+[id="12-lab-1"] svg .mk{fill:var(--accent)}
+</style>
+<div class="n12a-paso" id="n12a-paso" aria-live="polite"></div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n12a-svg" viewBox="0 0 640 130" style="min-width:500px" role="img" aria-label="Línea de tiempo de la noche: tu corte comparado con el del ticket"></svg></div>
+<div class="readout texto" id="n12a-out" aria-live="polite"></div>
+<div class="btns"><button type="button" id="n12a-reset">Empezar de nuevo</button></div>
+<p class="hint">Los tiempos y las llamadas son de ejemplo, con unos 12.000 clientes sin servicio. La noche del ticket terminó con el servicio de vuelta a las 03:41 y unas cien llamadas.</p></div></section>
+<section><h2>Avisar a atención al cliente y a los clientes antes de que llamen</h2><div class="prose"><p>A las 00:30, dieciséis minutos después del corte, el centro de atención ya sabía. No es un detalle: cada cliente que llama sin que el agente sepa nada es una conversación de diez minutos sobre reiniciar el router. Cada cliente que escucha un mensaje grabado («hay una falla en su zona, estamos trabajando, el servicio volverá lo antes posible») es una llamada que no llega a un agente.</p><p>La comunicación de un incidente mayor tiene <b>audiencias</b> distintas, y a cada una le corresponde un mensaje distinto:</p><ul><li><b>El centro de atención</b>: el ticket padre visible en la pantalla de cada agente (capítulo 11), más un texto corto que puedan leer al cliente. Sin siglas: «corte de fibra en la zona Sur», no «aislamiento de la <code>AGR-SUR-1</code>».</li><li><b>Los clientes de la zona</b>: el mensaje grabado de la central telefónica, la página de estado y la app. Cómo se arman esos canales es tema de <a href="https://aaramirez.github.io/call-center/temario.html" target="_blank" rel="noopener">Cómo funciona un call center</a>.</li><li><b>Los clientes empresa</b>: las 38 empresas de la central Sur con SLA reciben un aviso directo de su ejecutivo, porque tienen contrato y quieren saberlo antes que nadie.</li><li><b>La gerencia</b>: un resumen con impacto (clientes, servicios), causa y hora estimada, sin detalle técnico.</li></ul><p>Y dos reglas que valen para todas. <b>Avisar pronto, aunque no se sepa todo</b>: «estamos investigando» a los diez minutos vale más que la causa exacta a la hora. Y <b>no prometer lo que no se sabe</b>: Beatriz no dio una hora hasta las 01:30, cuando la cuadrilla ya había visto el corte; antes, solo prometió la hora de la <b>próxima actualización</b>, y la cumplió. Una promesa de hora que no se cumple cuesta más llamadas que no haber dado ninguna.</p><p>Una decisión de esa noche muestra que avisar también es elegir el canal. A las 00:30 se podía mandar un SMS a los doce mil clientes de la central Sur. Beatriz eligió no hacerlo: a medianoche, la mayoría dormía y un mensaje los habría despertado para contarles algo que solo iban a notar a la mañana. Usó la página de estado y el mensaje grabado, que llegan a quien busca, y dejó el SMS de restablecimiento para las 07:00.</p></div></section>
+<section><h2>Mantenimiento planificado y ventanas</h2><div class="prose"><p>No toda interrupción es una falla. A veces el operador necesita cortar algo para mejorarlo: el cambio <code>CHG-1187</code> del capítulo 11, el segundo enlace de subida de la <code>OLT-NORTE-3</code>, obliga a mover el enlace actual por unos minutos. Para eso existen las <b>ventanas de mantenimiento</b> (<i>maintenance windows</i>): horarios acordados, casi siempre de madrugada, en los que se permite hacer cambios con impacto.</p><p>El ciclo de un cambio con ventana tiene pasos fijos:</p><ol class="steps"><li><span><b>Planificar</b>: qué se hace, paso a paso, con un plan de <b>vuelta atrás</b> (<i>rollback</i>) por si algo sale mal y una hora límite para decidir si se vuelve atrás.</span></li><li><span><b>Aprobar</b>: un comité de cambios, o el responsable que corresponda, revisa el riesgo y el plan. En ITIL ese comité se llama <b>CAB</b> (<i>Change Advisory Board</i>, comité asesor de cambios).</span></li><li><span><b>Avisar</b>: a los clientes empresa con días de anticipación y al centro de atención, para que sepan qué responder.</span></li><li><span><b>Silenciar</b>: el NMS silencia las alarmas esperadas de esos equipos durante la ventana, con hora de fin (capítulo 6), para que no tapen una falla real ni despierten a nadie.</span></li><li><span><b>Ejecutar y verificar</b>: se hace el cambio y se comprueba con datos que todo volvió: enlaces arriba, tráfico normal, sesiones en su lugar.</span></li><li><span><b>Cerrar o volver atrás</b>: si la verificación falla y se llega a la hora límite, se aplica la vuelta atrás sin discutir.</span></li></ol></div><figure class="fig fig-flujo" id="12-diagrama-4"><div class="lienzo"><svg viewBox="0 0 960 560" style="min-width:760px" role="img" aria-label="Un cambio con ventana de mantenimiento. Participantes: ingeniería, el comité de cambios, el NMS, el NOC y el centro de atención. Uno, ingeniería presenta el CHG-1187 con su plan y su vuelta atrás. Dos, el comité lo aprueba para el martes siguiente de 01:00 a 04:00. Tres, se avisa al centro de atención y a los clientes empresa. Cuatro, al abrir la ventana el NOC silencia en el NMS las alarmas de la OLT-NORTE-3 y la AGR-NORTE-1, con hora de fin. Cinco, ingeniería conecta el segundo enlace. Seis, el NMS muestra los dos enlaces arriba y el tráfico repartido. Siete, el NOC levanta el silencio y cierra el cambio. Una rama punteada muestra la vuelta atrás si la verificación falla antes de las 03:30.">
+  <defs>
+    <marker id="n124-fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+    <marker id="n124-fl-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+    <marker id="n124-fl-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+  </defs>
+  <g class="t t-b" text-anchor="middle">
+    <rect x="10" y="14" width="130" height="48" rx="10" class="c-tra"/><text x="75" y="43">Ingeniería</text>
+    <rect x="165" y="14" width="140" height="48" rx="10" class="caja"/><text x="235" y="43">Comité de cambios</text>
+    <rect x="330" y="14" width="130" height="48" rx="10" class="c-red"/><text x="395" y="43">NMS</text>
+    <rect x="485" y="14" width="130" height="48" rx="10" class="caja"/><text x="550" y="43">NOC</text>
+    <rect x="640" y="14" width="130" height="48" rx="10" class="c-enl"/><text x="705" y="43">Atención</text>
+  </g>
+  <g>
+    <line x1="75" y1="62" x2="75" y2="520" class="vida"/><line x1="235" y1="62" x2="235" y2="520" class="vida"/>
+    <line x1="395" y1="62" x2="395" y2="520" class="vida"/><line x1="550" y1="62" x2="550" y2="520" class="vida"/>
+    <line x1="705" y1="62" x2="705" y2="520" class="vida"/>
+  </g>
+  <g class="t t-s">
+    <path d="M75 100H233" class="ln s-apl" style="stroke-width:2" marker-end="url(#n124-fl-apl)"/>
+    <text x="84" y="92">① CHG-1187: plan y vuelta atrás</text>
+    <path d="M235 140H77" class="ln s-apl ln-d" style="stroke-width:2" marker-end="url(#n124-fl-apl)"/>
+    <text x="90" y="134">② aprobado: martes, 01:00 a 04:00</text>
+    <path d="M235 180H703" class="ln s-enl" style="stroke-width:2" marker-end="url(#n124-fl)"/>
+    <text x="400" y="174">③ aviso días antes a atención y clientes empresa</text>
+    <text x="8" y="218" class="t-mono t-b">01:00</text>
+    <path d="M550 226H397" class="ln" style="stroke-width:2" marker-end="url(#n124-fl)"/>
+    <text x="410" y="220">④ silenciar dos equipos hasta 04:00</text>
+    <rect x="381" y="236" width="28" height="190" rx="4" class="d-inet"/>
+    <text x="416" y="328" class="t-m">silencio con</text><text x="416" y="344" class="t-m">hora de fin</text>
+    <rect x="61" y="252" width="28" height="70" rx="4" class="c-tra"/>
+    <text x="96" y="266">⑤ conecta el</text><text x="96" y="282">segundo enlace</text>
+    <path d="M395 362H548" class="ln s-apl" style="stroke-width:2" marker-end="url(#n124-fl-apl)"/>
+    <text x="404" y="356">⑥ dos enlaces arriba</text>
+    <text x="8" y="440" class="t-mono t-b">03:00</text>
+    <path d="M550 446H397" class="ln" style="stroke-width:2" marker-end="url(#n124-fl)"/>
+    <text x="410" y="440">⑦ levanta el silencio y cierra</text>
+    <path d="M552 380C640 380 640 306 520 306H92" class="ln ln-d s-warm" style="stroke-width:1.8" marker-end="url(#n124-fl-w)"/>
+    <text x="580" y="398" class="k-warm">si falla antes de 03:30:</text>
+    <text x="580" y="414" class="k-warm">vuelta atrás sin discutir</text>
+  </g>
+  <g class="t t-xs t-b">
+    <path d="M820 90v100" class="ln s-apl" style="stroke-width:3"/><text x="832" y="128" class="k-apl">PLANIFICAR</text><text x="832" y="142" class="t-m">días antes</text>
+    <path d="M820 210v170" class="ln s-tra" style="stroke-width:3"/><text x="832" y="290" class="k-tra">EJECUTAR</text><text x="832" y="304" class="t-m">en la ventana</text>
+    <path d="M820 396v60" class="ln s-red" style="stroke-width:3"/><text x="832" y="422" class="k-red">VERIFICAR</text><text x="832" y="436" class="t-m">con datos</text>
+  </g>
+  <text x="480" y="548" text-anchor="middle" class="t t-s t-m">Se silencia lo justo, por el tiempo justo: dos equipos, tres horas, no toda la central.</text>
+</svg></div><figcaption><b>Un cambio con ventana de mantenimiento.</b> Cinco participantes: ingeniería, el comité de cambios, el NMS, el NOC y el centro de atención; el tiempo corre hacia abajo. ① Ingeniería presenta el <code>CHG-1187</code> con su plan y su vuelta atrás. ② El comité lo aprueba para el martes siguiente de 01:00 a 04:00. ③ Se avisa al centro de atención y a los clientes empresa. ④ Al abrir la ventana, el NOC silencia en el NMS las alarmas de la <code>OLT-NORTE-3</code> y la <code>AGR-NORTE-1</code>, con hora de fin. ⑤ Ingeniería conecta el segundo enlace. ⑥ El NMS muestra los dos enlaces arriba y el tráfico repartido. ⑦ El NOC levanta el silencio y cierra el cambio. Una rama punteada muestra la vuelta atrás si la verificación falla antes de las 03:30.</figcaption></figure><div class="prose"><p>El silencio es el punto donde más se equivoca un NOC. Un silencio sin hora de fin se olvida, y la próxima falla real de ese equipo pasa sin aviso. Un silencio demasiado amplio, por ejemplo de toda la central en vez de dos equipos, tapa fallas que no tienen nada que ver. Por eso se silencia lo justo, por el tiempo justo, y el relevo lo menciona.</p></div></section>
+<section><h2>El análisis posterior sin culpables</h2><div class="prose"><p>El viernes a las 10:00, Beatriz reunió a todos los que participaron en el incidente del miércoles. La reunión tiene un nombre: <b>análisis posterior</b> (<i>postmortem</i> o <i>post-incident review</i>), y una regla que la define: es <b>sin culpables</b> (<i>blameless</i>).</p><p>Sin culpables no quiere decir que nadie se equivocó. Quiere decir que la pregunta no es «¿quién fue?» sino «¿qué hizo posible que pasara, y qué hizo que tardara lo que tardó?». La razón es práctica: si contar un error trae castigo, la gente deja de contarlos, y la organización deja de aprender. Un operador que admite «tardé diez minutos porque no encontraba el runbook» le está regalando al NOC una mejora; si lo sancionan, el próximo se calla.</p><p>El documento del análisis tiene una estructura fija:</p><ul><li><b>Resumen</b>: qué pasó, a quién afectó y cuánto duró, en tres líneas.</li><li><b>Línea de tiempo</b>: la tabla del ticket, completada con lo que cada persona recuerda.</li><li><b>Qué salió bien</b>: la correlación redujo la tormenta en un minuto, la comunicación salió a los dieciséis minutos, la hora prometida se cumplió.</li><li><b>Qué salió mal y por qué</b>: no alcanza con «se cortó la fibra». Se pregunta por qué cada vez, hasta llegar a algo que se pueda cambiar.</li><li><b>Acciones</b>: cada una con responsable y fecha.</li></ul><p>La pregunta clave del miércoles fue: ¿por qué un solo golpe cortó <b>los dos</b> enlaces, si la central Sur tenía dos justamente para eso? La respuesta salió del mapa de la planta: los dos enlaces, el que va a <code>CORE-1</code> y el que va a <code>CORE-2</code>, usan fibras distintas, pero del <b>mismo cable</b>. Había redundancia de equipos, no de camino. En los planos de hace años figuraba una segunda ruta por otra calle que nunca se construyó. Nadie lo había revisado desde entonces.</p><p>Las acciones fueron tres. Un problema, el <code>PRB-0412</code>, para revisar si otras centrales tienen el mismo defecto. Un cambio, el <code>CHG-1215</code>, para tender un segundo cable por otra calle, de modo que cada enlace tenga su propio camino. Y una mejora del runbook: agregar el paso «si los dos enlaces cayeron en el mismo segundo, pide la cuadrilla de inmediato», que esa noche Rodrigo dedujo a los 26 minutos y que la próxima vez se puede hacer a los 10. Nadie preguntó quién aprobó los planos hace años.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Lee un análisis posterior de verdad</h3></div><p>El libro de Google sobre <b>SRE</b> (<i>Site Reliability Engineering</i>, ingeniería de confiabilidad de sitios), la disciplina de operar servicios grandes, publica gratis un análisis posterior de ejemplo, con el formato que usan sus equipos.</p><ol class="steps"><li><span>Abre <a href="https://sre.google/sre-book/example-postmortem/" target="_blank" rel="noopener">el análisis posterior de ejemplo</a> y lee el resumen, el impacto y la causa raíz.</span></li><li><span>Busca la línea de tiempo y anota la hora en que empezó el problema, la hora en que alguien lo detectó y la hora en que se resolvió.</span></li><li><span>Mira la sección de lecciones (<i>Lessons Learned</i>): qué salió bien, qué salió mal y dónde tuvieron suerte.</span></li><li><span>Abre <a href="https://sre.google/sre-book/postmortem-culture/" target="_blank" rel="noopener">el capítulo sobre la cultura del análisis posterior</a> y busca qué dicen sobre culpar a las personas.</span></li></ol><p><b>Qué observar:</b> el documento tiene la misma estructura que el del miércoles: resumen, línea de tiempo, qué salió bien, qué salió mal y acciones con responsable. Con las tres horas de la línea de tiempo ya puedes calcular cuánto se tardó en detectar y en resolver, que son los indicadores de la sección siguiente. La sección «dónde tuvimos suerte» es una buena idea para copiar: lo que salió bien por casualidad también es un riesgo.</p></div></section>
+<section><h2>Indicadores: tiempo hasta detectar, reconocer y resolver</h2><div class="prose"><p>¿Cómo se sabe si un NOC trabaja bien? No por cuántas alarmas atiende, sino por cuánto tarda en cada etapa de un incidente. Tres indicadores, medidos sobre todos los incidentes de un período, lo resumen:</p><ul><li><b>MTTD</b> (<i>Mean Time To Detect</i>, tiempo medio hasta detectar): desde que empieza la falla hasta que el NMS, o alguien, la detecta. Mide la vigilancia: los umbrales, la correlación, la cobertura del monitoreo.</li><li><b>MTTA</b> (<i>Mean Time To Acknowledge</i>, tiempo medio hasta reconocer): desde la alarma hasta que una persona dice «lo tengo». Mide la atención: las notificaciones, las guardias, la carga del turno.</li><li><b>MTTR</b> (<i>Mean Time To Resolve</i>, tiempo medio hasta resolver): desde que empieza la falla hasta que el servicio vuelve. Mide todo lo demás: el diagnóstico, el escalamiento, la reparación. La R a veces significa reparar, restablecer o recuperar, y cada operador define dónde empieza y dónde termina el reloj. Lo importante es que la definición quede escrita y no cambie entre un mes y otro.</li></ul></div><figure class="fig fig-esquema" id="12-diagrama-5"><div class="lienzo"><svg viewBox="0 0 960 360" style="min-width:740px" role="img" aria-label="Los tres relojes del miércoles. Una línea de tiempo de 00:14 a 04:10 con cuatro marcas: la falla a las 00:14, la alarma a las 00:15, el reconocimiento a las 00:17 y el restablecimiento a las 03:41. Debajo, tres barras: MTTD de un minuto entre la falla y la alarma; MTTA de dos minutos entre la alarma y el reconocimiento; y MTTR de 207 minutos desde la falla hasta el restablecimiento, partido en movilizar, diagnosticar, llegar al lugar y empalmar. El tramo más largo es el empalme.">
+  
+  <line x1="80" y1="70" x2="880" y2="70" class="ln" style="stroke-width:2"/>
+  <g class="t t-s t-m" text-anchor="middle">
+    <line x1="80" y1="64" x2="80" y2="76" class="ln"/><text x="80" y="94">00:14</text>
+    <line x1="233" y1="64" x2="233" y2="76" class="ln"/><text x="233" y="94">01:00</text>
+    <line x1="433" y1="64" x2="433" y2="76" class="ln"/><text x="433" y="94">02:00</text>
+    <line x1="633" y1="64" x2="633" y2="76" class="ln"/><text x="633" y="94">03:00</text>
+    <line x1="833" y1="64" x2="833" y2="76" class="ln"/><text x="833" y="94">04:00</text>
+  </g>
+  <g class="t t-s">
+    <circle cx="80" cy="70" r="6" class="pkt"/><text x="80" y="40" text-anchor="middle" class="t-b">falla</text>
+    <circle cx="770" cy="70" r="6" class="c-enl"/><text x="770" y="40" text-anchor="middle" class="t-b">restablecido 03:41</text>
+    <text x="120" y="24">alarma 00:15 · reconocida 00:17</text>
+    <path d="M118 28L86 62" class="ln"/>
+  </g>
+
+  
+  <text x="10" y="138" class="t t-b">MTTD</text>
+  <rect x="80" y="124" width="6" height="22" class="c-red"/>
+  <text x="96" y="140" class="t t-s">1 min: de la falla a la alarma (la correlación lo hizo en un minuto)</text>
+  
+  <text x="10" y="188" class="t t-b">MTTA</text>
+  <rect x="86" y="174" width="8" height="22" class="c-apl"/>
+  <text x="104" y="190" class="t t-s">2 min: de la alarma a que Daniela dice «lo tengo»</text>
+  
+  <text x="10" y="238" class="t t-b">MTTR</text>
+  <rect x="80" y="224" width="27" height="26" class="c-apl"/>
+  <rect x="107" y="224" width="60" height="26" class="c-tra"/>
+  <rect x="167" y="224" width="133" height="26" class="d-inet"/>
+  <rect x="300" y="224" width="470" height="26" class="c-fis"/>
+  <g class="t t-s" text-anchor="middle">
+    <text x="535" y="242" class="t-b">empalmar · 2 h 21 min</text>
+    <text x="93" y="272">movilizar</text>
+    <text x="137" y="290">diagnosticar</text>
+    <text x="233" y="272">cuadrilla en camino y OTDR</text>
+    <text x="425" y="300">207 minutos en total · unos 12.000 clientes · casi 2,5 millones de minutos-cliente</text>
+  </g>
+  <text x="80" y="340" class="t t-s t-m">Una barra sola dice poco: los indicadores se miran sobre un mes, separados por turno y por cómo se detectó la falla.</text>
+</svg></div><figcaption><b>Los tres relojes del miércoles.</b> Una línea de tiempo de 00:14 a 04:10 con cuatro marcas: la falla a las 00:14, la alarma a las 00:15, el reconocimiento de Daniela a las 00:17 y el restablecimiento a las 03:41. Debajo, tres barras: la del MTTD, de un minuto, entre la falla y la alarma; la del MTTA, de dos minutos, entre la alarma y el reconocimiento; y la del MTTR, de 207 minutos, desde la falla hasta el restablecimiento, partida en sus tramos: movilizar, diagnosticar, llegar al lugar y empalmar. El tramo más largo es el empalme.</figcaption></figure><div class="prose"><p>El miércoles dio un MTTD de 1 minuto, un MTTA de 2 minutos y un MTTR de 207 minutos. Multiplicado por unos doce mil clientes, son casi dos millones y medio de <b>minutos-cliente</b> sin servicio: una medida que pesa a la vez la duración y el tamaño, y que permite comparar un corte grande y corto con uno chico y largo.</p><p>Un incidente solo dice poco. Los indicadores sirven cuando se miran sobre un mes y se <b>separan</b>: por turno, por tipo de falla, por cómo se detectó. Ahí aparecen los patrones. Un MTTA que de día es de tres minutos y de noche de quince dice que el turno de noche está corto de gente. Un MTTD alto en las fallas que se detectaron por una llamada dice que hay algo que el NMS no vigila. Y un promedio puede engañar: un solo incidente de ocho horas, como el apagón del viernes que esperó a la empresa eléctrica, puede subir el MTTR del mes más que todos los demás juntos. Por eso se mira también la <b>mediana</b>, el valor del medio, y se separan las causas externas.</p></div><div class="lab" id="12-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Calcula los indicadores</h3></div><p class="hint">Doce incidentes de un mes, con la hora de la falla, la detección, el reconocimiento y el restablecimiento. Mira el MTTD, el MTTA y el MTTR del mes. Filtra por turno y por cómo se detectó cada falla, cambia entre promedio y mediana, y excluye las causas externas. Encuentra en qué etapa se pierde más tiempo.</p><style>
+[id="12-lab-2"] .n12b-chk{display:flex;gap:8px;align-items:center;font:500 .88rem var(--f-display)}
+[id="12-lab-2"] svg{width:100%;height:auto;display:block;font-family:var(--f-display)}
+[id="12-lab-2"] svg .tx{fill:var(--ink);font-size:12px}
+[id="12-lab-2"] svg .tm{fill:var(--muted);font-size:11px}
+[id="12-lab-2"] svg .d{fill:var(--c-red)}
+[id="12-lab-2"] svg .a{fill:var(--warm)}
+[id="12-lab-2"] svg .r{fill:var(--accent);opacity:.55}
+[id="12-lab-2"] svg .off{opacity:.18}
+[id="12-lab-2"] svg .eje{stroke:var(--line);stroke-width:1}
+</style>
+<div class="opciones">
+  <label>Qué incidentes mirar
+    <select id="n12b-f" aria-label="Filtro de incidentes">
+      <option value="todos">Todos los del mes</option>
+      <option value="noche">Solo el turno de noche</option>
+      <option value="dia">Solo el turno de día</option>
+      <option value="llamada">Detectados por una llamada</option>
+      <option value="alarma">Detectados por una alarma</option>
+    </select></label>
+  <label>Cómo resumir
+    <select id="n12b-s" aria-label="Promedio o mediana">
+      <option value="prom">Promedio (la M de MTTx)</option>
+      <option value="med">Mediana (el valor del medio)</option>
+    </select></label>
+</div>
+<label class="n12b-chk"><input type="checkbox" id="n12b-x"> Excluir causas externas (el apagón del viernes, que esperó a la empresa eléctrica)</label>
+<div class="legend"><span><i style="background:var(--c-red)"></i>detectar</span><span><i style="background:var(--warm)"></i>reconocer</span><span><i style="background:var(--accent);opacity:.55"></i>de reconocido a restablecido</span></div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n12b-svg" viewBox="0 0 670 330" style="min-width:520px" role="img" aria-label="Barras apiladas por incidente con el tiempo de detectar, reconocer y restablecer"></svg></div>
+<div class="readout texto" id="n12b-out" aria-live="polite"></div>
+<p class="hint">Escala de las barras: los primeros 60 minutos se dibujan más anchos para que se vean la detección y el reconocimiento; el resto se comprime.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región medía solo el MTTR, y cada mes lo veía subir. La primera reacción fue pedir más cuadrillas. Cuando separó el MTTR en sus tramos, encontró que la reparación en campo no había cambiado: lo que crecía era el tiempo entre la alarma y el reconocimiento en el turno de noche, donde una sola persona cubría el NOC y las llamadas internas. La solución no fueron cuadrillas, sino una segunda persona de noche y una regla de escalamiento automático a los quince minutos sin reconocer. El MTTR bajó en dos meses sin sumar un técnico.</p></div><div class="ml"><b>En la práctica</b><p>Si trabajas en atención al cliente, en un incidente mayor lo que necesitas del NOC es un texto que puedas leer y la hora de la próxima actualización; pídelo si no llega. Si trabajas en ingeniería y te toca guardia, lee los runbooks de tu área antes de tu semana, no durante la primera alarma. Si coordinas un equipo, separa los roles aunque sean pocos: la persona que diagnostica no debería ser la que contesta el teléfono. Y si diriges el área, mira los indicadores separados por turno y por cómo se detectó la falla: el promedio del mes esconde dónde se pierde el tiempo.</p></div><div class="prose"><p>Lo que te llevas de este capítulo cabe en una frase: <b>en un incidente mayor, coordinar y comunicar importa tanto como diagnosticar.</b> La noche del miércoles se resolvió con un empalme, pero se ganó antes: con un runbook que decía cuándo escalar, una coordinadora que no tocó equipos, un centro de atención que supo a los dieciséis minutos y una promesa de hora que se cumplió. Y se ganará de nuevo el viernes siguiente, en una reunión donde nadie buscó un culpable y todos buscaron por qué.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué el relevo de turno se hace por escrito y con superposición?</summary><p>Porque lo que el que sale sabe y no escribió se pierde; la lista escrita (incidentes abiertos, lo que se vigila, los trabajos programados y lo raro) y los minutos compartidos permiten que el que entra siga sin empezar de cero.</p></details><details><summary>¿Qué hace bueno a un runbook?</summary><p>Que esté atado a la alarma (se abre desde ella), que diga cuándo parar y escalar, y que se corrija después de cada uso.</p></details><details><summary>En el incidente del miércoles, ¿por qué Beatriz no diagnostica?</summary><p>Porque coordina: si se pusiera a diagnosticar, nadie decidiría quién hace qué, ni llevaría el reloj de las actualizaciones, ni aprobaría lo que se comunica.</p></details><details><summary>¿Por qué Beatriz no dio una hora de solución hasta las 01:30?</summary><p>Porque antes no se sabía dónde estaba el corte; prometió solo la hora de la próxima actualización, que sí podía cumplir. Una hora prometida e incumplida genera más llamadas que no dar ninguna.</p></details><details><summary>El miércoles, ¿cuánto valen el MTTD, el MTTA y el MTTR?</summary><p>MTTD 1 minuto (00:14 a 00:15), MTTA 2 minutos (00:15 a 00:17) y MTTR 207 minutos (00:14 a 03:41).</p></details><details><summary>¿Qué quiere decir que el análisis posterior sea «sin culpables»?</summary><p>Que busca qué hizo posible la falla y qué la alargó, no a quién castigar; así la gente cuenta sus errores y la organización aprende. En el miércoles llevó a encontrar que los dos enlaces viajaban por el mismo cable.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué secciones define el sistema de comando de incidentes (ICS) de los servicios de emergencia además del comandante, y cuáles tienen un equivalente en un NOC?<small>Pista: busca «Incident Command System FEMA».</small></li><li>¿Cómo mide un OTDR la distancia hasta un corte de fibra?<small>Pista: busca «OTDR retrodispersión de Rayleigh».</small></li><li>¿Qué es un grupo de enlaces con riesgo compartido (SRLG) y cómo se usa al diseñar rutas de respaldo?<small>Pista: busca «shared risk link group».</small></li><li>¿Qué mide el MTBF y cómo se combina con el MTTR para calcular la disponibilidad?<small>Pista: busca «disponibilidad MTBF MTTR fórmula».</small></li><li>¿Qué es la técnica de los «cinco porqués» y qué críticas tiene en el análisis de incidentes?<small>Pista: busca «5 whys root cause analysis limitations».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://aaramirez.github.io/telco/31-el-noc.html" target="_blank" rel="noopener">El NOC: monitoreo, alarmas e incidentes, capítulo 31 de Cómo funciona un telco <small>lectura</small></a><a class="vid" href="https://aaramirez.github.io/telco/45-cuando-se-corta-la-fibra.html" target="_blank" rel="noopener">Cuando se corta la fibra, capítulo 45 de Cómo funciona un telco <small>lectura</small></a><a class="vid" href="https://sre.google/sre-book/managing-incidents/" target="_blank" rel="noopener">Managing Incidents, del libro de SRE de Google (inglés) <small>lectura</small></a><a class="vid" href="https://response.pagerduty.com/" target="_blank" rel="noopener">Guía de respuesta a incidentes de PagerDuty (inglés) <small>referencia</small></a><a class="vid" href="https://response.pagerduty.com/after/post_mortem_process/" target="_blank" rel="noopener">Proceso de análisis posterior de PagerDuty (inglés) <small>referencia</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const CLI=12000, BASE=207, LLBASE=100;
+  const P=[
+    {h:1,t:'00:15 · La tormenta',d:'3.214 eventos en dos minutos. Daniela tiene delante la pantalla del NMS. ¿Qué hace primero?',o:[
+      {x:'Abre la vista correlacionada: una alarma raíz, «central Sur aislada», con 300 alarmas colgando.',dt:0,ll:0,b:1,f:'Bien: la correlación ya hizo el trabajo. En un minuto sabe qué pasó y dónde.'},
+      {x:'Atiende las alarmas una por una, en el orden en que llegaron.',dt:25,ll:15,f:'Las primeras alarmas son síntomas (OLT que no responden). Pierde 25 minutos antes de ver que todo cuelga del mismo enlace.'},
+      {x:'Espera cinco minutos a ver si se despeja sola.',dt:12,ll:8,f:'Un corte de fibra no se despeja solo. Esperar tiene sentido para un enlace que parpadea, no para dos enlaces caídos a la vez.'}]},
+    {h:7,t:'00:21 · ¿Es un incidente mayor?',d:'El runbook confirmó: los dos enlaces caídos y los BNG de la central Sur sin registros en el RADIUS. Unos 12.000 clientes sin servicio.',o:[
+      {x:'Sí. Daniela llama a Beatriz, que declara el incidente mayor y abre el puente.',dt:0,ll:0,b:1,f:'Bien: roles claros desde el minuto 8. Beatriz coordina y Daniela queda en el registro.'},
+      {x:'No todavía. Daniela lo maneja sola como un ticket más hasta el cambio de turno.',dt:60,ll:45,f:'Una persona no puede diagnosticar, coordinar y avisar a la vez. Se pierde una hora y nadie avisa al centro de atención.'},
+      {x:'Sí, y llama a todos los contactos de la lista: quince personas en el puente.',dt:10,ll:0,f:'Declarar estuvo bien, pero un puente con quince personas es ruido: diez minutos se van en explicar lo mismo a cada uno.'}]},
+    {h:11,t:'00:25 · ¿Quién diagnostica?',d:'Rodrigo, el guardia de transporte, ya recibió el aviso automático. Beatriz tiene que decidir cómo se ataca la causa.',o:[
+      {x:'Rodrigo revisa los dos enlaces desde su casa y, si cayeron a la vez, pide la cuadrilla.',dt:0,ll:0,b:1,f:'Bien: a las 00:40 Rodrigo ve que los dos enlaces cayeron en el mismo segundo. Corte físico en un tramo común.'},
+      {x:'Abrir un caso con el fabricante del router AGR-SUR-1.',dt:45,ll:10,f:'El fabricante tarda en responder y el router no tiene ninguna falla: no hay nada que él pueda ver desde lejos.'},
+      {x:'Reiniciar el AGR-SUR-1 por si acaso.',dt:20,ll:5,f:'El router estaba bien. El reinicio borra sus registros recientes y suma veinte minutos sin aportar nada.'}]},
+    {h:16,t:'00:30 · ¿Qué se comunica?',d:'El centro de atención empieza a recibir llamadas de la zona Sur. Es medianoche.',o:[
+      {x:'Aviso al centro de atención, mensaje grabado para la zona Sur y página de estado. Próxima actualización: 01:00.',dt:0,ll:0,b:1,f:'Bien: los agentes saben qué decir y muchos clientes escuchan el mensaje antes de llegar a un agente.'},
+      {x:'Esperar a conocer la causa exacta para avisar algo preciso.',dt:0,ll:55,f:'Mientras tanto, cada cliente que llama habla con un agente que no sabe nada y le pide reiniciar el router.'},
+      {x:'Mandar ya un SMS a los 12.000 clientes de la central Sur.',dt:0,ll:20,f:'Llega a muchos que dormían: los despierta para avisarles algo que iban a notar a la mañana, y varios llaman a reclamar por el mensaje.'}]},
+    {h:56,t:'01:10 · El OTDR habla',d:'La cuadrilla mide desde la central Sur: corte del cable a 4,8 km.',o:[
+      {x:'Ubicar los 4,8 km en el mapa de la ruta y mandar la cuadrilla directo a ese punto.',dt:0,ll:0,b:1,f:'Bien: el punto coincide con la obra vial. La cuadrilla llega a las 01:20 sin buscar.'},
+      {x:'Que la cuadrilla recorra toda la ruta desde la central buscando el daño.',dt:50,ll:12,f:'La medición ya decía dónde estaba. Recorrer a ciegas son cincuenta minutos más.'},
+      {x:'Dejarlo para el turno de día: de noche es peligroso trabajar en la calle.',dt:330,ll:120,f:'La seguridad importa, pero hay cuadrillas de guardia equipadas para la noche. Esperar a las 07:00 deja a 12.000 clientes más de cinco horas extra sin servicio.'}]},
+    {h:76,t:'01:30 · ¿Qué hora se promete?',d:'La cuadrilla vio el cable cortado. Empalmar las fibras de la troncal lleva unas dos horas y media.',o:[
+      {x:'«Restablecimiento estimado: 04:30. Próxima actualización: 02:30.»',dt:0,ll:0,b:1,f:'Bien: una hora con margen y otra actualización prometida. Se cumplen las dos.'},
+      {x:'«El servicio vuelve en treinta minutos.»',dt:0,ll:35,f:'A las 02:00 el servicio no volvió. Los clientes que escucharon la promesa llaman de nuevo, más enojados.'},
+      {x:'No dar ninguna hora para no equivocarse.',dt:0,ll:15,f:'Sin hora, la gente llama para preguntar. Mejor una estimación con margen y la hora de la próxima actualización.'}]},
+    {h:207,t:'03:41 · Los enlaces suben',d:'La cuadrilla avisa: «listo, empalmado». El NMS ve los dos enlaces arriba.',o:[
+      {x:'Rodrigo verifica sesiones en los BNG y tráfico normal; recién entonces se resuelve y se avisa.',dt:0,ll:0,b:1,f:'Bien: a las 04:05 todo está confirmado. Se cierra con datos, no con una frase por radio.'},
+      {x:'Cerrar ya: la cuadrilla dijo que está listo.',dt:0,ll:10,f:'Unos cientos de equipos no volvieron solos y su sesión quedó colgada. Llaman, encuentran el ticket cerrado y hay que reabrirlo.'},
+      {x:'Esperar a la mañana para confirmar con más gente.',dt:0,ll:15,f:'El servicio ya volvió, pero el ticket queda abierto y nadie avisa: los clientes despiertan sin saber si pueden confiar en la conexión.'}]}
+  ];
+  let paso=0, dts=[], lls=[], hist=[];
+  const hora=m=>{const t=14+m;const h=Math.floor(t/60),mm=t%60;return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0');};
+  const f=n=>n.toLocaleString('es');
+  function svg(){
+    const extra=dts.reduce((a,b)=>a+b,0),fin=BASE+extra,X=m=>40+Math.min(m,600)/600*580;
+    let s='<line x1="40" y1="96" x2="620" y2="96" class="eje"/>';
+    [0,106,226,346,466,586].forEach(m=>{s+='<text x="'+X(m)+'" y="114" text-anchor="middle" class="tm">'+hora(m)+'</text>';});
+    s+='<text x="40" y="16" class="tm">la noche del ticket</text><rect x="40" y="22" width="'+(X(BASE)-40)+'" height="18" rx="3" class="ref"/><text x="'+(X(BASE)+6)+'" y="36" class="tx">03:41</text>';
+    s+='<text x="40" y="58" class="tm">tu noche</text><rect x="40" y="64" width="'+(X(paso<P.length?P[paso].h+dts.slice(0,paso).reduce((a,b)=>a+b,0):fin)-40)+'" height="18" rx="3" class="yo"/>';
+    if(paso>=P.length)s+='<text x="'+(X(fin)+6)+'" y="78" class="tx">'+hora(fin)+(fin>600?' (fuera de escala)':'')+'</text>';
+    let acc=0;P.forEach((p,i)=>{if(i<paso){const m=p.h+acc;acc+=dts[i];s+='<circle cx="'+X(m)+'" cy="73" r="4" class="mk"/>';}});
+    $('#n12a-svg').innerHTML=s;
+  }
+  function out(){
+    const extra=dts.reduce((a,b)=>a+b,0),ll=LLBASE+lls.reduce((a,b)=>a+b,0);
+    const bien=hist.filter(x=>x.b).length;
+    if(paso<P.length){
+      $('#n12a-out').innerHTML='<span class="big">Paso '+(paso+1)+' de '+P.length+' · reloj: '+hora(P[paso].h+extra)+'</span><span>Minutos perdidos hasta ahora: '+extra+' · llamadas extra al centro de atención: '+lls.reduce((a,b)=>a+b,0)+'</span>';
+    }else{
+      const fin=BASE+extra;
+      $('#n12a-out').innerHTML='<span class="big">Servicio de vuelta a las '+hora(fin)+' · MTTR '+fin+' min ('+(extra?'+'+extra+' respecto del ticket':'igual que el ticket')+')</span>'+
+        '<span>Minutos-cliente sin servicio: '+f(CLI*fin)+' (el ticket: '+f(CLI*BASE)+').</span>'+
+        '<span>Llamadas al centro de atención: unas '+ll+' (el ticket: unas 100).</span>'+
+        '<span class="'+(bien===P.length?'ok':'warn')+'">'+bien+' de '+P.length+' decisiones como las del ticket.</span>'+
+        '<span>'+(extra>0?'Lo que más alargó tu noche no fue el empalme: fue lo que pasó antes de que la cuadrilla llegara.':'La reparación duró lo mismo que siempre; lo que se ganó fue todo lo que pasó alrededor.')+'</span>';
+    }
+  }
+  function render(fb){
+    const box=$('#n12a-paso');
+    if(paso>=P.length){box.innerHTML='<h4>04:10 · Fin del incidente mayor</h4><p>Beatriz cierra el incidente. El viernes habrá un análisis posterior sin culpables: mira abajo cómo te fue.</p>'+(fb||'');svg();out();return;}
+    const p=P[paso];
+    box.innerHTML='<h4>'+p.t+'</h4><p>'+p.d+'</p><div class="n12a-ops" role="group" aria-label="Opciones"></div>'+(fb||'');
+    const ops=box.querySelector('.n12a-ops');
+    p.o.forEach((o,k)=>{const b=document.createElement('button');b.type='button';b.textContent=String.fromCharCode(97+k)+') '+o.x;
+      b.addEventListener('click',()=>{dts.push(o.dt);lls.push(o.ll);hist.push(o);paso++;
+        render('<div class="n12a-fb '+(o.b?'bien':'mal')+'"><b>'+p.t.split(' · ')[0]+':</b> '+o.f+(o.dt?' (+'+o.dt+' min)':'')+(o.ll?' (+'+o.ll+' llamadas)':'')+'</div>');});
+      ops.appendChild(b);});
+    svg();out();
+  }
+  $('#n12a-reset').addEventListener('click',()=>{paso=0;dts=[];lls=[];hist=[];render();});
+  render();
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  // d: min de la falla a la alarma; a: de la alarma al reconocimiento; r: de la falla al restablecimiento
+  const I=[
+    {id:'INC-23902',q:'Caja NAP dañada, 30 clientes',t:'noche',v:'alarma',d:2,a:4,r:190},
+    {id:'INC-23931',q:'Tarjeta de OLT reiniciada',t:'dia',v:'alarma',d:1,a:3,r:35},
+    {id:'INC-23960',q:'Enlace de agregación saturado',t:'noche',v:'alarma',d:5,a:22,r:150},
+    {id:'INC-23977',q:'Sesiones que no suben en un BNG',t:'dia',v:'llamada',d:38,a:2,r:95},
+    {id:'INC-23995',q:'Central en baterías',t:'noche',v:'alarma',d:1,a:31,r:120},
+    {id:'INC-24012',q:'Enlace de la OLT-NORTE-3 saturado',t:'noche',v:'alarma',d:5,a:18,r:180},
+    {id:'INC-24040',q:'Servidor de nombres lento',t:'dia',v:'llamada',d:52,a:3,r:80},
+    {id:'INC-24081',q:'Enlace de la OLT-NORTE-3 al 96 %',t:'noche',v:'alarma',d:2,a:9,r:300},
+    {id:'INC-24117',q:'Central Sur aislada',t:'noche',v:'alarma',d:1,a:2,r:207},
+    {id:'INC-24130',q:'RADIUS lento',t:'dia',v:'llamada',d:44,a:4,r:70},
+    {id:'INC-24151',q:'Puerto PON caído',t:'dia',v:'alarma',d:1,a:5,r:160},
+    {id:'INC-24166',q:'Apagón en la central Lago',t:'noche',v:'alarma',d:1,a:26,r:518,ext:1}
+  ];
+  const X=m=>m<=60?m*4:240+(Math.min(m,540)-60)*0.5; // px
+  const med=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length;return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):0;};
+  const prom=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const r1=x=>(Math.round(x*10)/10).toLocaleString('es');
+  function sel(i){const f=$('#n12b-f').value;if($('#n12b-x').checked&&i.ext)return false;
+    if(f==='todos')return true;if(f==='noche'||f==='dia')return i.t===f;return i.v===f;}
+  function calc(){
+    const S=$('#n12b-s').value==='med'?med:prom;
+    let s='';const L=168;
+    [0,15,30,60,180,360,540].forEach(m=>{s+='<line x1="'+(L+X(m))+'" y1="18" x2="'+(L+X(m))+'" y2="'+(22+I.length*24)+'" class="eje"/><text x="'+(L+X(m))+'" y="12" text-anchor="middle" class="tm">'+(m<60?m+' min':m/60+' h')+'</text>';});
+    I.forEach((i,k)=>{const y=22+k*24,on=sel(i)?'':' off';
+      s+='<g class="'+on+'"><text x="4" y="'+(y+14)+'" class="tx">'+i.id+'</text><text x="76" y="'+(y+14)+'" class="tm">'+(i.t==='noche'?'noche':'día')+' · '+i.v+'</text>';
+      s+='<rect x="'+L+'" y="'+(y+3)+'" width="'+X(i.d)+'" height="15" class="d"/>';
+      s+='<rect x="'+(L+X(i.d))+'" y="'+(y+3)+'" width="'+(X(i.d+i.a)-X(i.d))+'" height="15" class="a"/>';
+      s+='<rect x="'+(L+X(i.d+i.a))+'" y="'+(y+3)+'" width="'+Math.max(0,X(i.r)-X(i.d+i.a))+'" height="15" class="r"/>';
+      s+='<title>'+i.id+': '+i.q+'. Detectar '+i.d+' min, reconocer '+i.a+' min, restablecer '+i.r+' min</title></g>';});
+    $('#n12b-svg').innerHTML=s;
+    const V=I.filter(sel),mttd=S(V.map(i=>i.d)),mtta=S(V.map(i=>i.a)),mttr=S(V.map(i=>i.r));
+    const N=I.filter(i=>i.t==='noche'&&!(i.ext&&$('#n12b-x').checked)),D=I.filter(i=>i.t==='dia');
+    const Ll=I.filter(i=>i.v==='llamada'),Al=I.filter(i=>i.v==='alarma'&&!(i.ext&&$('#n12b-x').checked));
+    let h='<span class="big">'+V.length+' incidentes · MTTD '+r1(mttd)+' min · MTTA '+r1(mtta)+' min · MTTR '+r1(mttr)+' min</span>';
+    h+='<span>Reconocer: '+r1(S(N.map(i=>i.a)))+' min de noche frente a '+r1(S(D.map(i=>i.a)))+' min de día.</span>';
+    h+='<span>Detectar: '+r1(S(Ll.map(i=>i.d)))+' min cuando avisó un cliente frente a '+r1(S(Al.map(i=>i.d)))+' min cuando avisó el NMS.</span>';
+    const f=$('#n12b-f').value;
+    if(f==='noche')h+='<span class="warn">De noche, el tiempo se pierde entre la alarma y el «lo tengo»: el turno está corto de gente o las notificaciones no despiertan a nadie.</span>';
+    else if(f==='llamada')h+='<span class="warn">Estas fallas las detectó un cliente: hay algo que el NMS no vigila (sesiones del BNG, tiempos del RADIUS y del servidor de nombres).</span>';
+    else if(!$('#n12b-x').checked&&$('#n12b-s').value==='prom')h+='<span>El apagón del viernes (518 min) pesa mucho en el promedio. Prueba excluirlo o mirar la mediana.</span>';
+    else h+='<span>Las dos pérdidas evitables están en dos lugares distintos: el reconocimiento de noche y la detección de lo que no se vigila. Filtra para verlas.</span>';
+    $('#n12b-out').innerHTML=h;
+  }
+  ['#n12b-f','#n12b-s','#n12b-x'].forEach(q=>$(q).addEventListener('change',calc));
+  calc();
+})();
+</script>
+</body>
+</html>

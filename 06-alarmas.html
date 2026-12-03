@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alarmas · NMS: la gestión de red · NMS: la gestión de red</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="alarmas">
+<header class="topbar"><a class="brand" href="index.html"><b>NMS</b>: la gestión de red</a><span class="eyebrow">Curso visual e interactivo · Telco</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 06 DE 13</span><h1>Alarmas: eventos, severidades y ciclo de vida</h1><p class="lede">Un equipo dice muchas cosas por minuto, y casi ninguna pide que alguien se levante de la silla. Este capítulo separa los eventos de las alarmas, gradúa su gravedad, sigue a una alarma desde que nace hasta que se cierra y muestra cómo umbrales, retardos y silencios evitan que el ruido tape lo importante.</p></header>
+<section><div class="prose"><p>El martes a las 14:05 llega al NMS de Fibra Ejemplo un mensaje de una sola línea: la ONT de la casa 1203 mandó su <b>último aviso</b> (<i>dying gasp</i>), el mensaje que una ONT alcanza a mandar cuando se queda sin energía. Daniela lo ve pasar en la lista de eventos. ¿Hay que hacer algo? ¿Mandar un técnico, llamar al cliente, despertar a alguien?</p><p>La respuesta es no. Una sola casa que se queda sin luz es, casi siempre, un enchufe, una regleta o un corte de electricidad en esa casa. El NMS lo registra, porque si el cliente llama, atención podrá ver qué pasó y a qué hora. Pero no le pide nada a nadie. Si esa misma línea llegara de trescientas casas en el mismo minuto, la historia sería otra.</p><p>La diferencia entre las dos situaciones es la diferencia entre un <b>evento</b> y una <b>alarma</b>, y todo este capítulo gira alrededor de ella. Un NMS que convierte cada evento en alarma ahoga al NOC; uno que no convierte ninguno lo deja ciego. El trabajo está en el medio.</p></div></section>
+<section><h2>Evento frente a alarma</h2><div class="analogia"><b>Imagínalo así</b><p>Piensa en el tablero de un auto. El auto registra todo el tiempo cientos de cosas: la velocidad, la temperatura del motor, cada vez que abres una puerta. Eso son eventos: hechos que pasaron. Pero solo unas pocas encienden una luz en el tablero, y esas luces tienen dos rasgos. Piden que hagas algo («cargar combustible», «revisar el aceite») y <b>se quedan encendidas</b> hasta que el problema se resuelve. Eso es una alarma.</p></div><div class="prose"><p>Un <b>evento</b> (<i>event</i>) es un hecho puntual que el NMS recibe o detecta: una trap de SNMP que dice que un puerto bajó, una línea de syslog, una medida que cruzó un límite, un equipo que no contestó una consulta. Tiene una hora y un origen, y nada más: pasó, y queda registrado.</p><p>Una <b>alarma</b> (<i>alarm</i>) es un <b>estado</b>: la condición de que algo está mal y alguien tiene que actuar. Nace de uno o varios eventos, dura mientras la condición sigue y se apaga cuando la condición desaparece. Por eso una alarma tiene lo que un evento no tiene: una gravedad, un dueño, una historia y un final.</p><p>La conversión la hace el <b>motor de reglas</b> (<i>rules engine</i>) del NMS, la pieza que el capítulo 1 llamó motor de alarmas. Cada regla dice, en esencia: «si llega un evento de este tipo, de este origen, y se cumple esta condición, abre (o cierra) tal alarma con tal severidad». Las reglas más comunes son tres:</p><ul><li><b>Por evento</b>: una trap <code>linkDown</code> en un puerto de un router del core abre una alarma; la trap <code>linkUp</code> del mismo puerto la cierra. El par que abre y cierra se llama <b>evento de despeje</b> (<i>clearing event</i>).</li><li><b>Por umbral</b>: una medida que cruza un límite abre una alarma, y la cierra cuando vuelve a la zona normal. Es el caso del lunes: el enlace de la <code>OLT-NORTE-3</code> al 96 %.</li><li><b>Por ausencia</b>: un equipo que no responde tres consultas seguidas abre la alarma «equipo inalcanzable». Aquí el evento es un silencio.</li></ul></div><figure class="fig fig-flujo" id="06-diagrama-1"><div class="lienzo"><svg viewBox="0 0 1000 640" style="min-width:780px" role="img" aria-label="De evento a alarma y de vuelta. El router CORE-2 manda una trap linkDown; el colector la convierte en un evento con hora, origen y tipo; el motor de reglas abre una alarma mayor; la alarma aparece en la lista de Daniela. Daniela la reconoce. Llega la trap linkUp; el motor encuentra la alarma abierta del mismo puerto y la despeja. Pasados unos minutos sin que vuelva, la alarma se cierra y pasa al historial.">
+<defs><symbol id="n61-srv" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h5M12 17.5h5"/></g></symbol>
+<symbol id="n61-rtr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 9.5h8M14 7.5l2 2-2 2M16 14.5H8M10 12.5l-2 2 2 2"/></g></symbol>
+<symbol id="n61-olt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 10h18M3 14.5h18M6 7.5h.01M6 12.2h.01M6 16.8h.01M10 7.5h7M10 12.2h7M10 16.8h7"/></g></symbol>
+<symbol id="n61-ont" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="10" rx="1.6"/><path d="M8 12h.01M11 12h.01M14 12h.01"/><path d="M12 18v3.5"/><circle cx="12" cy="4.5" r="1.6"/></g></symbol>
+<symbol id="n61-per" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/></g></symbol>
+<symbol id="n61-mon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M6 12l3-3 3 2 5-4"/></g></symbol>
+<symbol id="n61-db" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/></g></symbol>
+
+<marker id="n61-fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-apl)"/></marker>
+<marker id="n61-ft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--c-tra)"/></marker>
+<marker id="n61-fw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--warm)"/></marker>
+<marker id="n61-fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--good)"/></marker>
+<marker id="n61-fm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker>
+</defs>
+<rect x="7" y="14" width="156" height="56" rx="10" class="caja"/><use href="#n61-rtr" x="15" y="27" width="28" height="28" class="ico"/><text x="49" y="38" class="t t-b t-mono">CORE-2</text><text x="49" y="56" class="t t-xs t-m">router</text>
+<line x1="85" y1="70" x2="85" y2="600" class="vida"/>
+<rect x="177" y="14" width="156" height="56" rx="10" class="caja"/><use href="#n61-srv" x="185" y="27" width="28" height="28" class="ico"/><text x="219" y="38" class="t t-b">Colector</text><text x="219" y="56" class="t t-xs t-m">recibe y normaliza</text>
+<line x1="255" y1="70" x2="255" y2="600" class="vida"/>
+<rect x="347" y="14" width="156" height="56" rx="10" class="c-apl"/><use href="#n61-srv" x="355" y="27" width="28" height="28" class="ico"/><text x="389" y="38" class="t t-b">Motor de reglas</text><text x="389" y="56" class="t t-xs">decide</text>
+<line x1="425" y1="70" x2="425" y2="600" class="vida"/>
+<rect x="517" y="14" width="156" height="56" rx="10" class="caja"/><use href="#n61-mon" x="525" y="27" width="28" height="28" class="ico"/><text x="559" y="38" class="t t-b">Lista de alarmas</text><text x="559" y="56" class="t t-xs t-m">lo que se ve</text>
+<line x1="595" y1="70" x2="595" y2="600" class="vida"/>
+<rect x="687" y="14" width="156" height="56" rx="10" class="caja"/><use href="#n61-per" x="695" y="27" width="28" height="28" class="ico"/><text x="729" y="38" class="t t-b">Daniela</text><text x="729" y="56" class="t t-xs t-m">NOC, turno de noche</text>
+<line x1="765" y1="70" x2="765" y2="600" class="vida"/>
+<line x1="85" y1="120" x2="253" y2="123" class="ln s-warm" style="stroke-width:2.2" marker-end="url(#n61-fw)"/>
+<text x="95" y="112" class="t t-s">① trap <tspan class="t-mono t-b">linkDown</tspan></text>
+<text x="95" y="138" class="t t-xs t-m">puerto 0/0/4</text>
+<line x1="255" y1="170" x2="423" y2="173" class="ln s-tra" style="stroke-width:2.2" marker-end="url(#n61-ft)"/>
+<text x="265" y="162" class="t t-s">② evento</text>
+<text x="265" y="188" class="t t-xs t-m">hora, origen, tipo</text>
+<line x1="425" y1="220" x2="593" y2="223" class="ln s-warm" style="stroke-width:2.2" marker-end="url(#n61-fw)"/>
+<text x="435" y="212" class="t t-s">③ abre alarma <tspan class="t-b k-warm">MAYOR</tspan></text>
+<line x1="595" y1="270" x2="763" y2="273" class="ln s-warm" style="stroke-width:2.2" marker-end="url(#n61-fw)"/>
+<text x="605" y="262" class="t t-s">④ aparece arriba, en color</text>
+<line x1="765" y1="330" x2="597" y2="333" class="ln s-apl ln-d" style="stroke-width:2.2" marker-end="url(#n61-fa)"/>
+<text x="605" y="322" class="t t-s">⑤ <tspan class="t-b">reconoce</tspan>: «es mía»</text>
+<text x="605" y="348" class="t t-xs t-m">queda a su nombre</text>
+<line x1="85" y1="400" x2="253" y2="403" class="ln " style="stroke-width:2.2;stroke:var(--good)" marker-end="url(#n61-fg)"/>
+<text x="95" y="392" class="t t-s">⑥ trap <tspan class="t-mono t-b">linkUp</tspan></text>
+<text x="95" y="418" class="t t-xs t-m">mismo puerto</text>
+<line x1="255" y1="450" x2="423" y2="453" class="ln s-tra" style="stroke-width:2.2" marker-end="url(#n61-ft)"/>
+<text x="265" y="442" class="t t-s">⑦ evento de despeje</text>
+<line x1="425" y1="500" x2="593" y2="503" class="ln " style="stroke-width:2.2;stroke:var(--good)" marker-end="url(#n61-fg)"/>
+<text x="435" y="492" class="t t-s">⑧ alarma <tspan class="t-b">despejada</tspan></text>
+<line x1="425" y1="560" x2="593" y2="563" class="ln  ln-d" style="stroke-width:2.2" marker-end="url(#n61-fm)"/>
+<text x="435" y="552" class="t t-s">⑨ 10 min sin volver: <tspan class="t-b">cerrada</tspan></text>
+<text x="435" y="578" class="t t-xs t-m">pasa al historial</text>
+<g class="t t-xs t-b">
+<path d="M870 100v180" class="ln s-warm" style="stroke-width:3"/><text x="880" y="186">NACIMIENTO</text><text x="880" y="200" class="t-m">segundos</text>
+<path d="M870 310v40" class="ln s-apl" style="stroke-width:3"/><text x="880" y="326">ATENCIÓN</text><text x="880" y="340" class="t-m">lo que tarde Daniela</text>
+<path d="M870 380v135" class="ln k-x" style="stroke-width:3;stroke:var(--good)"/><text x="880" y="443">DESPEJE</text><text x="880" y="457" class="t-m">segundos</text>
+<path d="M870 540v45" class="ln ln" style="stroke-width:3"/><text x="880" y="558">CIERRE</text><text x="880" y="572" class="t-m">minutos</text>
+</g>
+<text x="500" y="628" text-anchor="middle" class="t t-s t-m">Flechas naranjas: la falla. Verdes: el despeje. Punteadas: lo que hacen las personas o el reloj.</text>
+</svg></div><figcaption><b>De evento a alarma, y de vuelta.</b> Cinco participantes: el router <code>CORE-2</code>, el colector, el motor de reglas, la lista de alarmas y Daniela en el NOC; el tiempo corre hacia abajo. En el nacimiento (① a ④), el router manda una trap <code>linkDown</code> de un puerto, el colector la convierte en un evento con hora, origen y tipo, el motor la compara con sus reglas y abre una alarma mayor, y la alarma aparece en la lista de Daniela. En la atención (⑤), Daniela la reconoce: queda a su nombre. En el despeje (⑥ a ⑧), llega la trap <code>linkUp</code>, el motor encuentra la alarma abierta del mismo puerto y la marca despejada. En el cierre (⑨), pasados unos minutos sin que vuelva, la alarma se cierra y pasa al historial. A la derecha, las cuatro fases y cuánto tardan.</figcaption></figure><div class="prose"><p>Una consecuencia importante: <b>casi ningún evento debe convertirse en alarma</b>. En un NMS sano, de cada cien eventos que entran, salen una o dos alarmas. El resto se guarda, porque sirve para investigar después (el capítulo 4 lo muestra con syslog), pero no le pide nada a nadie. El último aviso de la casa 1203 es un evento. El de trescientas casas a la vez, como el del viernes en la central Lago, es una alarma, y el capítulo 7 muestra cómo se arma con esa suma.</p></div></section>
+<section><h2>Severidades: crítica, mayor, menor, advertencia y despejada</h2><div class="prose"><p>No todas las alarmas pesan igual. La <b>severidad</b> (<i>severity</i>) dice qué tan grave es una alarma y, por lo tanto, qué tan rápido hay que actuar. La escala más usada en telecomunicaciones viene de la recomendación <b>X.733</b> de la <b>UIT-T</b> (el sector de normas de telecomunicaciones de la Unión Internacional de Telecomunicaciones), que la llama «severidad percibida» (<i>perceived severity</i>) y define seis valores. Casi todas las plataformas los usan, aunque cambien los colores y los nombres:</p><div class="tbl"><table><thead><tr><th>Severidad</th><th>Qué significa (X.733)</th><th>Ejemplo en Fibra Ejemplo</th><th>Qué se espera</th></tr></thead><tbody><tr><td><b>Crítica</b> (<i>critical</i>)</td><td>El servicio está caído y hay que restablecerlo ya</td><td>Se cae la tarjeta 5 de la <code>OLT-NORTE-1</code>: unas 205 casas de Las Acacias sin servicio</td><td>Acción inmediata, de día o de noche</td></tr><tr><td><b>Mayor</b> (<i>major</i>)</td><td>El servicio está degradado de forma urgente</td><td>El enlace de la <code>OLT-NORTE-3</code> pasa del 95 %</td><td>Acción en minutos</td></tr><tr><td><b>Menor</b> (<i>minor</i>)</td><td>Hay una falla que todavía no afecta el servicio, pero puede hacerlo</td><td>Una de las dos fuentes de energía de un BNG falló; la otra sigue</td><td>Acción en horas, en horario normal</td></tr><tr><td><b>Advertencia</b> (<i>warning</i>)</td><td>Algo podría convertirse en falla</td><td>La potencia óptica de un puerto viene bajando hace una semana</td><td>Revisar y planificar</td></tr><tr><td><b>Indeterminada</b> (<i>indeterminate</i>)</td><td>No se puede saber la gravedad</td><td>Un equipo nuevo manda una trap que el NMS no conoce</td><td>Clasificar la regla</td></tr><tr><td><b>Despejada</b> (<i>cleared</i>)</td><td>La condición terminó</td><td>El puerto volvió</td><td>Nada: es el aviso de que se apagó</td></tr></tbody></table></div></div><figure class="fig fig-comparacion" id="06-diagrama-2"><div class="lienzo"><svg viewBox="0 0 960 470" style="min-width:760px" role="img" aria-label="La escala de severidades. Crítica: servicio caído, por ejemplo la tarjeta 5 de la OLT-NORTE-1; actuar de inmediato; despierta a la guardia. Mayor: servicio degradado, el enlace de la OLT-NORTE-3 al 96 %; actuar en minutos; despierta si es de noche. Menor: falla sin impacto todavía, una fuente de un BNG; horas, en horario normal. Advertencia: puede volverse falla, potencia óptica que baja; revisar y planificar. Despejada: la condición terminó. A la derecha, la proporción sana: pocas críticas, algunas mayores, más menores y advertencias.">
+<g class="t t-xs t-b t-m"><text x="40" y="30">SEVERIDAD</text><text x="210" y="30">QUÉ SIGNIFICA</text><text x="370" y="30">EJEMPLO EN FIBRA EJEMPLO</text><text x="620" y="30">ACTUAR EN</text><text x="700" y="30">¿DESPIERTA?</text></g>
+<rect x="30" y="44" width="150" height="62" rx="9" style="fill:var(--warm);fill-opacity:.18;stroke:var(--warm);stroke-width:1.6"/>
+<text x="44" y="81" class="t t-b" style="fill:var(--warm)">CRÍTICA</text>
+<text x="210" y="81" class="t t-s">servicio caído</text><text x="370" y="81" class="t t-s">tarjeta 5 de OLT-NORTE-1: 205 casas</text><text x="620" y="81" class="t t-s t-b">ya mismo</text><text x="700" y="81" class="t t-s">sí</text>
+<rect x="40" y="122" width="140" height="62" rx="9" style="fill:var(--c-tra);fill-opacity:.18;stroke:var(--c-tra);stroke-width:1.6"/>
+<text x="54" y="159" class="t t-b" style="fill:var(--c-tra)">MAYOR</text>
+<text x="210" y="159" class="t t-s">servicio degradado</text><text x="370" y="159" class="t t-s">enlace de OLT-NORTE-3 al 96 %</text><text x="620" y="159" class="t t-s t-b">minutos</text><text x="700" y="159" class="t t-s">sí, si es urgente</text>
+<rect x="50" y="200" width="130" height="62" rx="9" style="fill:var(--c-apl);fill-opacity:.18;stroke:var(--c-apl);stroke-width:1.6"/>
+<text x="64" y="237" class="t t-b" style="fill:var(--c-apl)">MENOR</text>
+<text x="210" y="237" class="t t-s">falla sin impacto aún</text><text x="370" y="237" class="t t-s">una fuente de energía de un BNG</text><text x="620" y="237" class="t t-s t-b">horas</text><text x="700" y="237" class="t t-s">no</text>
+<rect x="60" y="278" width="120" height="62" rx="9" style="fill:var(--c-red);fill-opacity:.18;stroke:var(--c-red);stroke-width:1.6"/>
+<text x="74" y="315" class="t t-b" style="fill:var(--c-red)">ADVERTENCIA</text>
+<text x="210" y="315" class="t t-s">puede volverse falla</text><text x="370" y="315" class="t t-s">potencia óptica que baja de a poco</text><text x="620" y="315" class="t t-s t-b">planificar</text><text x="700" y="315" class="t t-s">no</text>
+<rect x="70" y="370" width="110" height="52" rx="9" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/><text x="84" y="401" class="t t-b" style="fill:var(--good)">DESPEJADA</text>
+<text x="196" y="392" class="t t-s">la condición terminó: es la luz que se apaga.</text><text x="196" y="410" class="t t-s t-m">X.733 suma «indeterminada», para lo que no se puede clasificar.</text>
+<text x="820" y="30" class="t t-xs t-b t-m">UN NOC SANO</text>
+<rect x="830" y="44" width="60" height="13" style="fill:var(--warm);fill-opacity:.55"/>
+<text x="898" y="55" class="t t-s">4 %</text>
+<rect x="830" y="57" width="60" height="46" style="fill:var(--c-tra);fill-opacity:.55"/>
+<text x="898" y="84" class="t t-s">14 %</text>
+<rect x="830" y="103" width="60" height="112" style="fill:var(--c-apl);fill-opacity:.55"/>
+<text x="898" y="164" class="t t-s">34 %</text>
+<rect x="830" y="216" width="60" height="158" style="fill:var(--c-red);fill-opacity:.55"/>
+<text x="898" y="299" class="t t-s">48 %</text>
+<text x="820" y="394" class="t t-s t-m">pocas críticas,</text><text x="820" y="410" class="t t-s t-m">más avisos leves</text>
+<text x="480" y="456" text-anchor="middle" class="t t-s t-m">Los nombres vienen de la «severidad percibida» de la recomendación UIT-T X.733. Los porcentajes son de ejemplo.</text>
+</svg></div><figcaption><b>La escala de severidades.</b> Cinco escalones, de la crítica arriba a la advertencia abajo, con la despejada al costado como la luz que se apaga. Para cada escalón: el color que usa el tablero, un ejemplo de Fibra Ejemplo, cuánto se espera para actuar y si despierta a alguien de noche. A la derecha, una barra con la proporción sana de un NOC: muy pocas críticas, algunas mayores, más menores y advertencias. Si la barra se invierte y casi todo es crítico, la escala ya no sirve.</figcaption></figure><div class="prose"><p>Dos reglas prácticas sobre la severidad. La primera: <b>la severidad la define el impacto, no el equipo</b>. Un puerto caído en un router del core puede ser crítico o menor según si tiene respaldo; un ventilador detenido es menor hasta que la temperatura sube. Por eso las buenas reglas miran el contexto, y el capítulo 7 suma la información del inventario para saber a cuántos clientes afecta. La segunda: <b>si todo es crítico, nada es crítico</b>. Cuando un equipo de ingeniería sube la severidad de una alarma «para que le hagan caso», le quita valor a todas las demás.</p><p>La severidad también decide <b>adónde va</b> la alarma: las críticas despiertan a la guardia, las menores esperan al turno de día. Ese ruteo es tema del capítulo 8.</p></div></section>
+<section><h2>El ciclo de vida: activa, reconocida, despejada y cerrada</h2><div class="prose"><p>Una alarma tiene una vida con estados fijos. Conocerlos evita la pregunta más repetida en un NOC: «¿alguien está viendo esto?».</p><ol class="steps"><li><span><b>Activa</b> (<i>active</i>, también <i>raised</i>): la condición existe y nadie la tomó. Aparece arriba en la lista, con su color.</span></li><li><span><b>Reconocida</b> (<i>acknowledged</i>): una persona dijo «la vi, es mía». La alarma sigue activa (el problema no se resolvió), pero ya tiene dueño y deja de reclamar atención. Reconocer no es arreglar.</span></li><li><span><b>Despejada</b> (<i>cleared</i>): la condición terminó, porque llegó el evento de despeje o la medida volvió a lo normal. Puede pasar con la alarma reconocida o sin reconocer: un puerto que baja y sube solo en diez segundos se despeja antes de que nadie lo mire.</span></li><li><span><b>Cerrada</b> (<i>closed</i>): la alarma sale de la lista y pasa al historial. Algunas plataformas cierran solas las despejadas después de un tiempo; otras exigen que una persona confirme y anote la causa.</span></li></ol></div><figure class="fig fig-esquema" id="06-diagrama-3"><div class="lienzo"><svg viewBox="0 0 960 380" style="min-width:760px" role="img" aria-label="El ciclo de vida de una alarma: activa, reconocida, despejada y cerrada. Una persona reconoce y pasa de activa a reconocida. El evento de despeje pasa de reconocida a despejada. Vence el tiempo o una persona cierra y pasa de despejada a cerrada. Hay un atajo de activa a despejada para las que se resuelven solas, y una vuelta de despejada a activa si la condición regresa antes del cierre.">
+<defs><marker id="n63-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" style="fill:var(--muted)"/></marker></defs>
+<rect x="40" y="130" width="170" height="74" rx="12" style="fill:var(--warm);fill-opacity:.16;stroke:var(--warm);stroke-width:2"/>
+<text x="125" y="162" text-anchor="middle" class="t t-b" style="fill:var(--warm)">ACTIVA</text><text x="125" y="184" text-anchor="middle" class="t t-s">la condición existe</text>
+<text x="125" y="232" text-anchor="middle" class="t t-xs t-m">LO CAMBIA: EL NMS LA ABRE</text>
+<rect x="272" y="130" width="170" height="74" rx="12" style="fill:var(--c-tra);fill-opacity:.16;stroke:var(--c-tra);stroke-width:2"/>
+<text x="357" y="162" text-anchor="middle" class="t t-b" style="fill:var(--c-tra)">RECONOCIDA</text><text x="357" y="184" text-anchor="middle" class="t t-s">tiene dueño</text>
+<text x="357" y="232" text-anchor="middle" class="t t-xs t-m">LO CAMBIA: UNA PERSONA</text>
+<rect x="504" y="130" width="170" height="74" rx="12" style="fill:var(--good);fill-opacity:.16;stroke:var(--good);stroke-width:2"/>
+<text x="589" y="162" text-anchor="middle" class="t t-b" style="fill:var(--good)">DESPEJADA</text><text x="589" y="184" text-anchor="middle" class="t t-s">la condición terminó</text>
+<text x="589" y="232" text-anchor="middle" class="t t-xs t-m">LO CAMBIA: EL NMS LA DESPEJA</text>
+<rect x="736" y="130" width="170" height="74" rx="12" style="fill:var(--muted);fill-opacity:.16;stroke:var(--muted);stroke-width:2"/>
+<text x="821" y="162" text-anchor="middle" class="t t-b" style="fill:var(--muted)">CERRADA</text><text x="821" y="184" text-anchor="middle" class="t t-s">pasa al historial</text>
+<text x="821" y="232" text-anchor="middle" class="t t-xs t-m">LO CAMBIA: EL RELOJ O UNA PERSONA</text>
+<line x1="214" y1="167" x2="268" y2="167" class="ln" style="stroke-width:2" marker-end="url(#n63-f)"/>
+<text x="241" y="120" text-anchor="middle" class="t t-s">① reconoce</text>
+<line x1="446" y1="167" x2="500" y2="167" class="ln" style="stroke-width:2" marker-end="url(#n63-f)"/>
+<text x="473" y="120" text-anchor="middle" class="t t-s">② evento de despeje</text>
+<line x1="678" y1="167" x2="732" y2="167" class="ln" style="stroke-width:2" marker-end="url(#n63-f)"/>
+<text x="705" y="120" text-anchor="middle" class="t t-s">③ vence el tiempo o se cierra</text>
+<path d="M125 128 C 125 60, 589 60, 589 126" class="ln ln-d" style="stroke-width:1.8" marker-end="url(#n63-f)"/>
+<text x="357" y="62" text-anchor="middle" class="t t-s">atajo: se resuelve sola antes de que nadie la reconozca</text>
+<path d="M589 250 C 589 320, 125 320, 125 252" class="ln ln-d" style="stroke-width:1.8;stroke:var(--warm)" marker-end="url(#n63-f)"/>
+<text x="357" y="330" text-anchor="middle" class="t t-s k-warm">vuelve: la condición regresa antes del cierre (se reactiva, no se abre otra)</text>
+<text x="480" y="368" text-anchor="middle" class="t t-s t-m">Reconocer no es arreglar: una alarma reconocida sigue activa hasta que llega su despeje.</text>
+</svg></div><figcaption><b>El ciclo de vida de una alarma.</b> Cuatro estados en fila: activa (en rojo), reconocida (en naranja), despejada (en verde) y cerrada (en gris). Las flechas dicen qué hace pasar de uno a otro: una persona reconoce, llega el evento de despeje, vence el tiempo o una persona cierra. Hay un atajo de activa a despejada, para las que se resuelven solas sin que nadie las toque, y una flecha de vuelta de despejada a activa, para cuando la condición regresa antes del cierre. Debajo de cada estado, quién lo cambia: el NMS o una persona.</figcaption></figure><div class="prose"><p>Dos detalles del ciclo que tienen consecuencias. Una alarma <b>despejada que vuelve</b> antes de cerrarse debe reactivarse, no abrir una nueva: si no, el historial muestra diez fallas donde hubo una. Y el tiempo entre que una alarma se activa y alguien la reconoce es un indicador del NOC: el <b>tiempo hasta reconocer</b> (<i>mean time to acknowledge</i>, MTTA), que el capítulo 12 mide junto con otros.</p><p>Las alarmas reconocidas que se quedan semanas en la lista también son un síntoma. Si una alarma está reconocida desde hace un mes y nadie la arregla, o el problema no importa (y la regla sobra) o importa y nadie es dueño de resolverlo (y eso es un problema de proceso, que el capítulo 11 trata con los tickets).</p></div></section>
+<section><h2>Umbrales fijos, con histéresis y dinámicos</h2><div class="prose"><p>Muchas alarmas nacen de una medida que cruza un límite: el <b>umbral</b> (<i>threshold</i>). Parece lo más simple del mundo, y es donde más ruido se fabrica.</p><p><b>El umbral fijo</b> dice: «si el uso del enlace pasa del 85 %, alarma mayor». Funciona bien con señales tranquilas. Pero el tráfico no es tranquilo: sube y baja de un minuto al siguiente. Si el enlace de la <code>OLT-NORTE-3</code> anda entre el 83 % y el 88 % toda la tarde, cruza el 85 % hacia arriba y hacia abajo decenas de veces, y cada cruce abre y cierra una alarma. Son cuarenta alarmas para un solo hecho: «el enlace anda cerca del límite».</p></div><div class="analogia"><b>Imagínalo así</b><p>El termostato de una casa no prende la calefacción a 20 grados y la apaga a 20 grados: si lo hiciera, se prendería y apagaría cada pocos segundos. La prende a 19 y la apaga a 21. Esa banda entre los dos valores es la histéresis, y es la que evita que el aparato se vuelva loco.</p></div><div class="prose"><p><b>El umbral con histéresis</b> (<i>hysteresis</i>) usa dos valores: uno para <b>activar</b> y otro, más bajo, para <b>despejar</b>. «Alarma mayor al pasar del 85 %; se despeja recién al bajar del 75 %». Mientras el enlace oscile entre el 80 % y el 88 %, la alarma se abre una vez y se queda abierta, que es exactamente lo que se quiere decir.</p><p>A la histéresis se le suma casi siempre una <b>persistencia</b> (<i>persistence</i>, en algunas plataformas <i>for</i> o «duración»): la condición tiene que durar un tiempo mínimo antes de abrir la alarma. «Más del 85 % durante 3 lecturas seguidas». Un pico de un minuto no alarma; tres minutos seguidos, sí. El costo es que la alarma llega más tarde, y ese es el equilibrio de todo este capítulo: <b>cada filtro que quita ruido agrega demora</b>.</p></div><figure class="fig fig-esquema" id="06-diagrama-4"><div class="lienzo"><svg viewBox="0 0 960 430" style="min-width:760px" role="img" aria-label="Dos horas del uso del enlace de la OLT-NORTE-3, que sube desde el 70 % y oscila alrededor del 85 %. Con umbral fijo al 85 % se abren 12 alarmas cortas. Con histéresis, activa al 85 % y despeja al 75 %, una sola alarma larga. Con histéresis y persistencia de tres minutos, la misma alarma larga, que empieza un poco más tarde.">
+<line x1="70" y1="172" x2="730" y2="172" class="ln ln-d" style="stroke:var(--line)"/><text x="62" y="176" text-anchor="end" class="t t-s t-m">70 %</text>
+<line x1="70" y1="115" x2="730" y2="115" class="ln ln-d" style="stroke:var(--line)"/><text x="62" y="119" text-anchor="end" class="t t-s t-m">80 %</text>
+<line x1="70" y1="58" x2="730" y2="58" class="ln ln-d" style="stroke:var(--line)"/><text x="62" y="62" text-anchor="end" class="t t-s t-m">90 %</text>
+<line x1="70" y1="86.7" x2="730" y2="86.7" class="ln s-warm" style="stroke-width:1.6"/><text x="736" y="91" class="t t-s k-warm t-b">activa: 85 %</text>
+<line x1="70" y1="143.3" x2="730" y2="143.3" class="ln ln-d" style="stroke:var(--good);stroke-width:1.6"/><text x="736" y="147" class="t t-s t-b" style="fill:var(--good)">despeja: 75 %</text>
+<polyline points="70.0,170.9 75.5,151.6 81.0,160.4 86.5,139.7 92.0,147.3 97.5,147.7 103.0,132.0 108.5,146.9 114.0,147.8 119.5,138.9 125.0,131.1 130.5,135.0 136.0,125.7 141.5,135.9 147.0,131.8 152.5,135.7 158.0,147.5 163.5,153.3 169.0,156.5 174.5,144.6 180.0,139.8 185.5,133.9 191.0,122.5 196.5,125.7 202.0,109.7 207.5,103.5 213.0,97.9 218.5,110.0 224.0,105.4 229.5,115.3 235.0,97.9 240.5,103.7 246.0,88.8 251.5,60.6 257.0,80.8 262.5,54.3 268.0,61.4 273.5,72.5 279.0,73.5 284.5,79.4 290.0,79.7 295.5,91.4 301.0,93.4 306.5,91.2 312.0,92.0 317.5,83.8 323.0,91.2 328.5,80.0 334.0,107.8 339.5,105.6 345.0,106.3 350.5,114.1 356.0,77.9 361.5,105.1 367.0,80.4 372.5,75.5 378.0,53.9 383.5,81.5 389.0,58.9 394.5,76.7 400.0,75.7 405.5,82.1 411.0,71.9 416.5,84.2 422.0,72.9 427.5,66.9 433.0,54.4 438.5,90.1 444.0,63.9 449.5,75.5 455.0,94.4 460.5,94.3 466.0,103.9 471.5,87.2 477.0,95.5 482.5,93.9 488.0,88.7 493.5,84.5 499.0,82.5 504.5,88.5 510.0,67.1 515.5,100.6 521.0,114.5 526.5,85.0 532.0,80.7 537.5,70.4 543.0,68.5 548.5,63.2 554.0,57.4 559.5,53.9 565.0,69.9 570.5,75.8 576.0,64.2 581.5,80.6 587.0,95.3 592.5,69.1 598.0,79.6 603.5,88.2 609.0,91.7 614.5,80.9 620.0,93.0 625.5,99.5 631.0,106.2 636.5,103.2 642.0,90.8 647.5,100.0 653.0,102.2 658.5,77.8 664.0,75.2 669.5,63.5 675.0,57.9 680.5,69.1 686.0,71.5 691.5,74.1 697.0,85.3 702.5,71.7 708.0,64.7 713.5,71.2 719.0,71.2 724.5,69.4" class="ln s-tra" style="stroke-width:2"/>
+<text x="70" y="216" text-anchor="middle" class="t t-s t-m">19:00</text>
+<text x="235" y="216" text-anchor="middle" class="t t-s t-m">19:30</text>
+<text x="400" y="216" text-anchor="middle" class="t t-s t-m">20:00</text>
+<text x="565" y="216" text-anchor="middle" class="t t-s t-m">20:30</text>
+<text x="730" y="216" text-anchor="middle" class="t t-s t-m">21:00</text>
+<text x="70" y="250" class="t t-s t-b">Umbral fijo al 85 %</text>
+<rect x="70" y="258" width="660" height="22" rx="4" class="caja"/>
+<rect x="251.5" y="260" width="44.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="317.5" y="260" width="5.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="328.5" y="260" width="5.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="356.0" y="260" width="5.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="367.0" y="260" width="71.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="444.0" y="260" width="11.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="493.5" y="260" width="11.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="510.0" y="260" width="5.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="526.5" y="260" width="60.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="592.5" y="260" width="11.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="614.5" y="260" width="5.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<rect x="658.5" y="260" width="71.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<text x="746" y="274" class="t t-b">12 alarmas</text><text x="840" y="274" class="t t-s t-m">1.ª a las 19:33</text>
+<text x="70" y="306" class="t t-s t-b">Histéresis 85 / 75 %</text>
+<rect x="70" y="314" width="660" height="22" rx="4" class="caja"/>
+<rect x="251.5" y="316" width="478.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<text x="746" y="330" class="t t-b">1 alarma</text><text x="840" y="330" class="t t-s t-m">1.ª a las 19:33</text>
+<text x="70" y="362" class="t t-s t-b">Histéresis y 3 min de persistencia</text>
+<rect x="70" y="370" width="660" height="22" rx="4" class="caja"/>
+<rect x="262.5" y="372" width="467.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.75"/>
+<text x="746" y="386" class="t t-b">1 alarma</text><text x="840" y="386" class="t t-s t-m">1.ª a las 19:35</text>
+<text x="480" y="420" text-anchor="middle" class="t t-s t-m">Uso del enlace OLT-NORTE-3 → AGR-NORTE-1 cada minuto, lunes de 19:00 a 21:00 (datos de ejemplo).</text>
+</svg></div><figcaption><b>El mismo tráfico, tres reglas.</b> Arriba, dos horas del uso del enlace de la <code>OLT-NORTE-3</code>, una línea que sube desde el 70 % y oscila alrededor del 85 %. Debajo, tres franjas que muestran cuándo hay una alarma abierta. Con umbral fijo al 85 %, la franja está llena de rayitas: doce alarmas cortas. Con histéresis (activa al 85 %, despeja al 75 %), una sola franja larga. Con histéresis y persistencia de tres minutos, la misma franja larga empieza un poco más tarde. A la derecha, el número de alarmas de cada regla y cuánto tardó la primera.</figcaption></figure><div class="prose"><p><b>El umbral dinámico</b> (<i>dynamic threshold</i>) no es un número fijo sino lo <b>normal</b> para ese equipo a esa hora. Un enlace al 85 % un lunes a las 21:40 puede ser normal; el mismo 85 % un martes a las 4 de la mañana es rarísimo y merece mirarse. El NMS aprende la <b>línea base</b> (<i>baseline</i>) de cada serie con las semanas anteriores y alarma cuando la medida se aleja mucho de ella. Es poderoso y también más difícil de explicar («¿por qué alarmó con 60 %?»); el capítulo 9 enseña cómo se arma la línea base. En la práctica, los umbrales fijos con histéresis cubren la mayoría de los casos, y los dinámicos se reservan para medidas con un ritmo diario muy marcado.</p><p>Ajusta tú las reglas sobre el lunes de la <code>OLT-NORTE-3</code>.</p></div><div class="lab" id="06-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Ajusta el umbral</h3></div><p class="hint">Seis horas del enlace de subida de la <code>OLT-NORTE-3</code>, el lunes de 18:00 a 24:00, medido cada minuto. Mueve el umbral de activación, la histéresis y la persistencia, y mira cuántas alarmas se abren, cuánto tiempo pasan abiertas y a qué hora llega la primera. Busca una combinación que dé una sola alarma y que llegue antes de las 21:40.</p><style>
+[id="06-lab-1"] svg{min-width:520px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="06-lab-1"] svg .n6a-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:2 4}
+[id="06-lab-1"] svg .n6a-tx{fill:var(--muted);font-size:12px}
+[id="06-lab-1"] svg .n6a-sig{fill:none;stroke:var(--c-tra);stroke-width:2}
+[id="06-lab-1"] svg .n6a-on{stroke:var(--warm);stroke-width:1.8}
+[id="06-lab-1"] svg .n6a-off{stroke:var(--good);stroke-width:1.8;stroke-dasharray:6 4}
+[id="06-lab-1"] svg .n6a-ont{fill:var(--warm);font-size:12px;font-weight:700}
+[id="06-lab-1"] svg .n6a-offt{fill:var(--good);font-size:12px;font-weight:700}
+[id="06-lab-1"] svg .n6a-al{fill:var(--warm);opacity:.75}
+[id="06-lab-1"] svg .n6a-zona{fill:var(--warm-soft);opacity:.55}
+[id="06-lab-1"] svg .n6a-mark{stroke:var(--ink);stroke-width:1.4;stroke-dasharray:3 3}
+[id="06-lab-1"] svg .n6a-markt{fill:var(--ink);font-size:12px}
+</style>
+<div class="ctls">
+  <label class="ctl">Umbral para activar <output id="n6a-uv">85 %</output><input type="range" id="n6a-u" min="70" max="98" step="1" value="85" aria-label="Umbral de activación en porcentaje"></label>
+  <label class="ctl">Histéresis <output id="n6a-hv">0 puntos</output><input type="range" id="n6a-h" min="0" max="20" step="1" value="0" aria-label="Histéresis en puntos porcentuales"></label>
+  <label class="ctl">Persistencia <output id="n6a-pv">1 min</output><input type="range" id="n6a-p" min="1" max="10" step="1" value="1" aria-label="Minutos seguidos sobre el umbral antes de activar"></label>
+</div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n6a-svg" viewBox="0 0 640 300" role="img" aria-label="Seis horas del uso del enlace de la OLT-NORTE-3 con el umbral, el valor de despeje y las alarmas abiertas"></svg></div>
+<div class="legend"><span><i style="background:var(--c-tra)"></i>uso del enlace, cada minuto</span><span><i style="background:var(--warm)"></i>activa / alarma abierta</span><span><i style="background:var(--good)"></i>despeja</span></div>
+<div class="readout texto" id="n6a-out" aria-live="polite"></div>
+<p class="hint">Datos de ejemplo del lunes, de 18:00 a 24:00. La línea punteada vertical marca las 21:40, cuando el tablero muestra el 96 %.</p></div><div class="practica"><div class="practica-title"><span class="tag">En el navegador</span><h3>Mira las reglas de alarma de un sistema real</h3></div><p>El servidor de demostración del proyecto Prometheus publica sus reglas de alarma. Vas a leerlas, sin cuenta y sin cambiar nada, para encontrar en ellas las ideas de este capítulo.</p><ol class="steps"><li><span>Abre <a href="https://prometheus.demo.prometheus.io/rules" target="_blank" rel="noopener">la página de reglas del servidor de demostración</a> y busca el grupo <code>node-exporter</code>.</span></li><li><span>Busca la regla <code>NodeFilesystemSpaceFillingUp</code>. Aparece dos veces. Compara las dos: qué cambia en la condición (<code>expr</code>), en la duración (<code>for</code>) y en la etiqueta <code>severity</code>.</span></li><li><span>Anota tres reglas con <code>for</code> distinto de cero y su duración.</span></li><li><span>Abre <a href="https://prometheus.demo.prometheus.io/alerts" target="_blank" rel="noopener">la página de alertas</a> y mira en qué estado está cada regla: <i>inactive</i>, <i>pending</i> o <i>firing</i>.</span></li></ol><p><b>Qué observar:</b> la misma condición (un disco que se llenará pronto) tiene dos reglas, con distinto umbral y distinta severidad: <code>warning</code> con más tiempo por delante y <code>critical</code> cuando falta menos. Eso es graduar la severidad por impacto. El campo <code>for</code> es la persistencia: la condición tiene que durar ese tiempo antes de disparar, y mientras tanto la alerta está <i>pending</i>. La alerta <code>Watchdog</code> está siempre disparada a propósito, para comprobar que la cadena de avisos funciona: si un día no llega, el problema es el sistema de alarmas. Las reglas y los estados pueden cambiar con el tiempo.</p></div></section>
+<section><h2>Alarmas que suben y bajan y la deduplicación</h2><div class="prose"><p>Hay una fuente de ruido que no tiene que ver con umbrales: el <b>aleteo</b> (<i>flapping</i>). Un puerto con un conector sucio o un transceptor que falla baja y sube, baja y sube, a veces decenas de veces por hora. Cada bajada manda una trap <code>linkDown</code> y cada subida, una <code>linkUp</code>. Sin defensas, el NOC recibe una alarma nueva cada pocos minutos, todas iguales, y en algún momento deja de mirarlas.</p><p>Tres herramientas, que se combinan, lo controlan:</p><ul><li><b>Deduplicación</b> (<i>deduplication</i>): si llega un evento que abriría una alarma idéntica a una que ya está abierta (mismo equipo, mismo puerto, mismo tipo), no se abre otra: se suma uno a un <b>contador de repeticiones</b> de la existente y se actualiza la hora del último. Una alarma que dice «se repitió 23 veces» informa mucho más que 23 alarmas.</li><li><b>Retardo</b> (<i>delay</i>, también <i>hold-down</i>): esperar un tiempo antes de abrir la alarma, por si el puerto vuelve solo, y otro antes de despejarla, por si se vuelve a caer. Es la misma idea que la persistencia de los umbrales, y la misma que el <code>hold-time</code> que los equipos tienen en sus propios puertos (lo viste en el modelo de OpenConfig del capítulo 5).</li><li><b>Detección de aleteo</b> (<i>flap detection</i>): si un puerto cambia de estado más de N veces en M minutos, el NMS deja de abrir y cerrar alarmas por cada cambio y abre <b>una</b> alarma distinta: «puerto inestable». Esa alarma es la que pide una acción concreta, que es mandar a alguien a limpiar el conector o cambiar el transceptor.</li></ul></div><figure class="fig fig-esquema" id="06-diagrama-5"><div class="lienzo"><svg viewBox="0 0 960 400" style="min-width:760px" role="img" aria-label="Un puerto que aletea durante una hora: tres racimos de bajadas cortas y una caída larga de seis minutos. Sin defensas salen 14 alarmas. Con deduplicación, 4 alarmas que suman repeticiones. Con retardo de 30 segundos para abrir, solo queda la caída larga, avisada 30 segundos tarde. Con detección de aleteo, una alarma de puerto inestable que cubre los racimos, más la caída larga.">
+<text x="20" y="40" class="t t-s t-b">Eventos crudos</text>
+<line x1="170" y1="44" x2="770" y2="44" class="ln" style="stroke:var(--line)"/>
+<line x1="220.0" y1="28" x2="220.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="222.0" y1="44" x2="222.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="232.0" y1="28" x2="232.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="233.5" y1="44" x2="233.5" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="245.0" y1="28" x2="245.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="248.0" y1="44" x2="248.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="256.0" y1="28" x2="256.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="258.0" y1="44" x2="258.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="380.0" y1="28" x2="380.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="382.5" y1="44" x2="382.5" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="391.0" y1="28" x2="391.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="392.0" y1="44" x2="392.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="404.0" y1="28" x2="404.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="406.0" y1="44" x2="406.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="418.0" y1="28" x2="418.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="421.0" y1="44" x2="421.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="480.0" y1="28" x2="480.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="540.0" y1="44" x2="540.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<rect x="480.0" y="38" width="60.0" height="12" style="fill:var(--warm);fill-opacity:.3"/><text x="510.0" y="76" text-anchor="middle" class="t t-xs k-warm t-b">CAÍDA DE 6 MIN</text>
+<line x1="610.0" y1="28" x2="610.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="612.0" y1="44" x2="612.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="621.0" y1="28" x2="621.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="622.5" y1="44" x2="622.5" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="633.0" y1="28" x2="633.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="636.0" y1="44" x2="636.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="642.0" y1="28" x2="642.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="644.0" y1="44" x2="644.0" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<line x1="655.0" y1="28" x2="655.0" y2="44" class="ln s-warm" style="stroke-width:2"/><line x1="657.5" y1="44" x2="657.5" y2="60" class="ln" style="stroke:var(--good);stroke-width:2"/>
+<text x="170" y="96" text-anchor="middle" class="t t-s t-m">03:00</text>
+<text x="270" y="96" text-anchor="middle" class="t t-s t-m">03:10</text>
+<text x="370" y="96" text-anchor="middle" class="t t-s t-m">03:20</text>
+<text x="470" y="96" text-anchor="middle" class="t t-s t-m">03:30</text>
+<text x="570" y="96" text-anchor="middle" class="t t-s t-m">03:40</text>
+<text x="670" y="96" text-anchor="middle" class="t t-s t-m">03:50</text>
+<text x="770" y="96" text-anchor="middle" class="t t-s t-m">04:00</text>
+<text x="20" y="64" class="t t-xs t-m">rojo bajó · verde subió</text>
+<text x="20" y="140" class="t t-s t-b">Sin defensas</text>
+<rect x="170" y="124" width="600" height="22" rx="4" class="caja"/>
+<rect x="220.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="232.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="245.0" y="126" width="3.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="256.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="380.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="391.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="404.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="418.0" y="126" width="3.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="480.0" y="126" width="60.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="610.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="621.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="633.0" y="126" width="3.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="642.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<rect x="655.0" y="126" width="2.5" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<text x="784" y="140" class="t t-b">14 alarmas</text>
+<text x="784" y="158" class="t t-s t-m">caída larga: al instante</text>
+<text x="20" y="202" class="t t-s t-b">Deduplicación</text>
+<rect x="170" y="186" width="600" height="22" rx="4" class="caja"/>
+<rect x="220.0" y="188" width="86.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<text x="220.0" y="182" class="t t-xs t-b">×4</text>
+<rect x="380.0" y="188" width="88.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<text x="380.0" y="182" class="t t-xs t-b">×4</text>
+<rect x="480.0" y="188" width="110.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<text x="480.0" y="182" class="t t-xs t-b">×1</text>
+<rect x="610.0" y="188" width="95.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<text x="610.0" y="182" class="t t-xs t-b">×5</text>
+<text x="784" y="202" class="t t-b">4 alarmas</text>
+<text x="784" y="220" class="t t-s t-m">caída larga: al instante</text>
+<text x="20" y="264" class="t t-s t-b">Retardo de 30 s</text>
+<rect x="170" y="248" width="600" height="22" rx="4" class="caja"/>
+<rect x="485.0" y="250" width="55.0" height="18" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<text x="784" y="264" class="t t-b">1 alarma</text>
+<text x="784" y="282" class="t t-s t-m">caída larga: 30 s tarde</text>
+<text x="20" y="326" class="t t-s t-b">Detección de aleteo</text>
+<rect x="170" y="310" width="600" height="22" rx="4" class="caja"/>
+<rect x="220.0" y="312" width="485.0" height="9" rx="2" style="fill:var(--c-tra);fill-opacity:.7"/><rect x="480.0" y="321" width="60.0" height="9" rx="2" style="fill:var(--warm);fill-opacity:.7"/>
+<text x="220" y="348" class="t t-xs k-tra t-b">«PUERTO INESTABLE»: LIMPIAR EL CONECTOR</text>
+<text x="784" y="326" class="t t-b">2 alarmas</text>
+<text x="784" y="344" class="t t-s t-m">caída larga: al instante</text>
+<text x="480" y="388" text-anchor="middle" class="t t-s t-m">Una hora de un puerto con un conector sucio (datos de ejemplo). Cada técnica quita ruido; el retardo lo paga con demora.</text>
+</svg></div><figcaption><b>Un puerto que aletea, cuatro maneras de verlo.</b> Una línea de tiempo de una hora, de 3:00 a 4:00. Arriba, los eventos crudos: rayitas rojas (bajó) y verdes (subió), apretadas en tres racimos, y una caída larga de seis minutos en el medio. Debajo, cuatro franjas con las alarmas que deja cada técnica. Sin defensas, cada bajada es una alarma: 14. Con deduplicación, cada racimo queda en una sola alarma que suma repeticiones (×4, ×4, ×5) y la caída larga en otra: 4. Con un retardo de 30 segundos para abrir, las bajadas cortas desaparecen y solo queda la caída larga, avisada 30 segundos tarde. Con detección de aleteo, una sola alarma «puerto inestable» cubre los racimos y pide limpiar el conector, y la caída larga suena aparte. A la derecha, cuántas alarmas deja cada técnica y cuándo avisa la caída larga.</figcaption></figure><div class="prose"><p>El retardo tiene un costo que el NOC tiene que conocer: si se espera 60 segundos antes de alarmar, toda caída real se conoce 60 segundos más tarde. Para un puerto que alimenta a 205 casas, un minuto es mucho; para un puerto de un enlace con respaldo, no importa. Otra vez: el ajuste depende del impacto.</p></div><div class="lab" id="06-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Enlace inestable</h3></div><p class="hint">Una hora del puerto que une la <code>OLT-OESTE-2</code> con el <code>AGR-OESTE-1</code>, que tiene un conector sucio. Activa la deduplicación, mueve el retardo para abrir y para despejar, y la detección de aleteo, y mira cuántas alarmas y notificaciones salen. Fíjate en la caída larga de verdad que hay en el medio: ¿cuánto tarda cada combinación en avisarla?</p><style>
+[id="06-lab-2"] svg{min-width:520px;width:100%;height:auto;display:block;background:var(--card);border-radius:8px;font-family:var(--f-display)}
+[id="06-lab-2"] svg .n6b-tx{fill:var(--muted);font-size:12px}
+[id="06-lab-2"] svg .n6b-lb{fill:var(--ink);font-size:12px;font-weight:700}
+[id="06-lab-2"] svg .n6b-base{stroke:var(--line);stroke-width:1.2}
+[id="06-lab-2"] svg .n6b-dn{fill:var(--warm)}
+[id="06-lab-2"] svg .n6b-al{fill:var(--warm);opacity:.75}
+[id="06-lab-2"] svg .n6b-fl{fill:var(--c-tra);opacity:.7}
+[id="06-lab-2"] svg .n6b-not{fill:var(--ink)}
+[id="06-lab-2"] svg .n6b-n{fill:var(--card);font:700 10px var(--f-mono)}
+[id="06-lab-2"] .n6b-chk{display:flex;flex-wrap:wrap;gap:8px 20px;font:500 .88rem var(--f-display)}
+[id="06-lab-2"] .n6b-chk label{display:flex;gap:6px;align-items:center}
+</style>
+<div class="n6b-chk">
+  <label><input type="checkbox" id="n6b-dd"> Deduplicación (reabre la misma alarma si vuelve antes de 5 min)</label>
+  <label><input type="checkbox" id="n6b-fl"> Detección de aleteo (4 bajadas en 10 min = «puerto inestable»)</label>
+</div>
+<div class="ctls">
+  <label class="ctl">Retardo para abrir <output id="n6b-av">0 s</output><input type="range" id="n6b-a" min="0" max="120" step="5" value="0" aria-label="Segundos que el puerto debe seguir caído antes de abrir la alarma"></label>
+  <label class="ctl">Retardo para despejar <output id="n6b-cv">0 s</output><input type="range" id="n6b-c" min="0" max="300" step="15" value="0" aria-label="Segundos que el puerto debe seguir arriba antes de despejar la alarma"></label>
+</div>
+<div class="lab-desliza" style="overflow-x:auto"><svg id="n6b-svg" viewBox="0 0 640 200" role="img" aria-label="Una hora del puerto: las bajadas crudas, las alarmas que resultan y las notificaciones enviadas"></svg></div>
+<div class="legend"><span><i style="background:var(--warm)"></i>puerto caído / alarma abierta</span><span><i style="background:var(--c-tra)"></i>alarma «puerto inestable»</span><span><i style="background:var(--ink)"></i>notificación enviada</span></div>
+<div class="readout texto" id="n6b-out" aria-live="polite"></div>
+<p class="hint">Datos de ejemplo, de 3:00 a 4:00: el puerto de la <code>OLT-OESTE-2</code> hacia el <code>AGR-OESTE-1</code> baja y sube por un conector sucio, y a las 3:31 se cae de verdad durante seis minutos.</p></div></section>
+<section><h2>Silenciar durante el mantenimiento planificado</h2><div class="prose"><p>Una noche cualquiera, ingeniería tiene una <b>ventana de mantenimiento</b> (<i>maintenance window</i>) para actualizar el software del <code>BNG-NORTE-2</code>, el BNG de respaldo de la central Norte. Durante la actualización el equipo se reinicia dos veces, sus puertos bajan y suben, y sus sesiones con el <code>BNG-NORTE-1</code> se cortan. Todo eso es esperado. Si el NMS no lo sabe, a las 2:00 Daniela ve veinte alarmas críticas y despierta a Rodrigo, el ingeniero de guardia, que justamente está haciendo la actualización.</p><p>Para eso existe el <b>silencio</b> (<i>silence</i>, también <i>suppression</i> o modo de mantenimiento): una regla temporal que dice «entre las 2:00 y las 4:00, las alarmas de <code>BNG-NORTE-2</code> se registran pero no se notifican ni se muestran como nuevas». Las buenas prácticas son pocas y firmes:</p><ul><li><b>Por equipo y por tiempo, nunca abierto.</b> Un silencio sin hora de fin es una alarma apagada para siempre. Todo silencio vence solo.</li><li><b>Atado a un cambio aprobado.</b> Lo crea quien tiene la ventana, con el número del cambio (el capítulo 11 explica qué es un cambio) y un comentario.</li><li><b>Lo más chico posible.</b> Se silencia el equipo que se toca, no la central entera. Si durante la ventana se cae otro equipo, esa alarma tiene que sonar.</li><li><b>Revisar al final.</b> Al vencer el silencio, toda alarma que siga abierta es un problema real: la actualización dejó algo mal.</li></ul><p>Hay una variante para un caso distinto: la alarma de un problema conocido que no se puede arreglar hoy, por ejemplo un ventilador que se cambiará el jueves cuando llegue el repuesto. En vez de silenciarla, algunas plataformas permiten <b>archivarla temporalmente</b> (<i>shelve</i>): sale de la vista con un vencimiento y un motivo, y vuelve sola si no se resolvió.</p></div></section>
+<section><h2>La fatiga de alarmas: cuando el NOC deja de mirar</h2><div class="prose"><p>Todo lo anterior apunta a un enemigo: la <b>fatiga de alarmas</b> (<i>alarm fatigue</i>). Cuando una persona recibe más alarmas de las que puede atender, o cuando la mayoría no exigen nada, el cerebro aprende a ignorarlas. No es pereza: es la misma adaptación que hace que dejes de oír el tic tac de un reloj. El problema es que el cerebro no distingue: deja de oír también la alarma que importaba.</p><p>La industria de procesos (refinerías, plantas químicas), donde una alarma ignorada puede costar vidas, estudió el tema a fondo. Sus guías de referencia, la <b>EEMUA 191</b> y la norma <b>ISA-18.2</b>, consideran manejable, en operación normal, alrededor de <b>una alarma cada diez minutos por operador</b>, y piden que cada alarma tenga una respuesta definida. Un NOC no es una refinería, pero la cuenta sirve: si Daniela recibe una alarma por minuto durante toda la noche, no puede atender ninguna bien.</p><p>Las señales de que un NOC está fatigado se reconocen:</p><ul><li>Alarmas críticas que llevan horas sin reconocer.</li><li>Reglas de correo que mandan los avisos a una carpeta que nadie abre.</li><li>Frases como «esa siempre está roja, no le hagas caso».</li><li>Incidentes que se conocen por los clientes aunque el NMS los había alarmado.</li></ul><p>El remedio no es una herramienta nueva sino una disciplina: revisar periódicamente las reglas con un criterio simple, <b>cada alarma debe exigir una acción</b>. Las que nunca llevaron a una acción se borran o se bajan a evento. Las que se repiten se arreglan en su causa. Y se mide: cuántas alarmas por turno, qué porcentaje se reconoce a tiempo, cuáles son las diez que más suenan.</p></div><div class="caso"><b>Un caso real</b><p>Un operador FTTH de la región revisó un mes de alarmas de su NOC y encontró que diez reglas producían más de la mitad de todo el volumen. Siete eran avisos de umbral sin histéresis sobre enlaces que vivían cerca del límite; dos eran puertos de clientes empresa que aleteaban por equipos viejos del cliente; una era la temperatura de una sala cuyo sensor estaba mal calibrado. Agregó histéresis y persistencia a las siete, pasó los puertos de clientes a una alarma de inestabilidad con aviso al ejecutivo de cuenta y recalibró el sensor. El volumen bajó a menos de la mitad sin quitar ninguna alarma que hubiera llevado a una acción en ese mes. El cambio que más notó el NOC no fue el número, sino que volvió a mirar la lista.</p></div><div class="ml"><b>En la práctica</b><p>Si trabajas en el NOC, reconoce una alarma solo cuando de verdad te haces cargo, y anota qué hiciste: el siguiente turno lo va a leer. Si trabajas en ingeniería, cada regla que creas es una promesa de que alguien va a actuar cuando suene: si no sabes qué acción pide, no la crees todavía. Si trabajas en atención o en ventas, cuando un cliente empresa dice «su red se corta todo el tiempo», pide la historia de alarmas de su puerto: el aleteo deja rastro aunque cada corte dure segundos.</p></div><div class="prose"><p>Lo que te llevas de este capítulo cabe en una regla: <b>una alarma que no exige una acción es ruido, y el ruido apaga la atención del NOC.</b> Por eso casi ningún evento se convierte en alarma, cada alarma tiene una severidad que dice qué tan rápido actuar, y umbrales con histéresis, retardos, deduplicación y silencios trabajan para que lo que suena sea lo que importa.</p></div><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué diferencia hay entre un evento y una alarma?</summary><p>Un evento es un hecho puntual que queda registrado (una trap, una línea de syslog, una medida). Una alarma es un estado que pide una acción: tiene severidad, dueño, historia y final, y dura mientras la condición sigue.</p></details><details><summary>¿Por qué el último aviso de la ONT de la casa 1203 no abre una alarma, y el de trescientas ONT a la vez sí?</summary><p>Porque una sola casa sin energía suele ser un enchufe o un corte en esa casa, sin nada que hacer en la red; trescientas a la vez indican un corte de electricidad en una zona, que afecta a muchos clientes y pide avisar y seguir el caso.</p></details><details><summary>¿Qué significa reconocer una alarma?</summary><p>Que una persona la vio y se hizo cargo. La alarma sigue activa hasta que la condición termina: reconocer no es arreglar.</p></details><details><summary>Un enlace oscila entre el 82 % y el 88 % toda la tarde y el umbral fijo es 85 %. ¿Qué pasa y cómo se corrige?</summary><p>Se abren y cierran muchas alarmas por un solo hecho. Se corrige con histéresis (activar al 85 % y despejar, por ejemplo, al 75 %) y con persistencia (exigir que dure varias lecturas).</p></details><details><summary>¿Qué costo tiene agregar un retardo de 60 segundos antes de abrir una alarma?</summary><p>Que toda caída real se conoce 60 segundos más tarde.</p></details><details><summary>¿Qué tres reglas debe cumplir un silencio por mantenimiento?</summary><p>Tener hora de fin, estar atado a un cambio aprobado y abarcar solo los equipos que se tocan; al vencer, se revisa lo que siga abierto.</p></details></div><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué otros campos define la recomendación X.733 para una alarma, además de la severidad, como el tipo de evento o la causa probable?<small>Pista: busca «X.733 event type probable cause».</small></li><li>¿Cómo funciona la amortiguación de rutas (<i>route flap damping</i>) de BGP y qué tiene en común con la detección de aleteo de un NMS?<small>Pista: busca «BGP route flap damping <a href="https://www.rfc-editor.org/rfc/rfc2439" target="_blank" rel="noopener">RFC 2439</a>».</small></li><li>¿Qué es la norma ISA-18.2 y qué etapas propone para el ciclo de vida de la gestión de alarmas en una planta?<small>Pista: busca «ISA-18.2 alarm management lifecycle».</small></li><li>¿Qué técnicas estadísticas usan las plataformas de monitoreo para calcular umbrales dinámicos, como la desviación estándar móvil o la estacionalidad?<small>Pista: busca «dynamic thresholds anomaly detection seasonality monitoring».</small></li><li>¿Qué estudios hay sobre la fatiga de alarmas en hospitales y qué aprendieron de ellos otras industrias?<small>Pista: busca «alarm fatigue hospital monitors».</small></li></ol></div><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.itu.int/rec/T-REC-X.733" target="_blank" rel="noopener">UIT-T X.733: función de notificación de alarmas (inglés) <small>norma</small></a><a class="vid" href="https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/" target="_blank" rel="noopener">Reglas de alertas en Prometheus (inglés) <small>referencia</small></a><a class="vid" href="https://prometheus.io/docs/alerting/latest/alertmanager/" target="_blank" rel="noopener">Alertmanager: agrupar, inhibir y silenciar (inglés) <small>referencia</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc3877" target="_blank" rel="noopener">RFC 3877: la MIB de alarmas (inglés) <small>norma</small></a><a class="vid" href="https://aaramirez.github.io/telco/31-el-noc.html" target="_blank" rel="noopener">El NOC, capítulo 31 de Cómo funciona un telco <small>lectura</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  const N=360, X0=44, X1=630, Y0=250, Y1=20;
+  let s=21; const rnd=()=>{s=(s*1664525+1013904223)%4294967296;return s/4294967296;};
+  const v=[];
+  for(let m=0;m<N;m++){
+    const t=m/60; // horas desde las 18
+    let b= t<3.7 ? 60+36*Math.pow(t/3.7,1.6) : 96-20*Math.pow((t-3.7)/2.3,1.3);
+    b+=1.6*Math.sin(m/5.3)+1.1*Math.sin(m/2.1)+(rnd()+rnd()+rnd()-1.5)*1.8;
+    v.push(Math.max(40,Math.min(99.5,b)));
+  }
+  const x=m=>X0+m/N*(X1-X0), y=p=>Y0-(p-50)/50*(Y0-Y1);
+  const hh=m=>(18+Math.floor(m/60))+':'+String(m%60).padStart(2,'0');
+  const f=(n,d)=>n.toLocaleString('es',{maximumFractionDigits:d||0});
+  function calc(){
+    const U=+$('#n6a-u').value, H=+$('#n6a-h').value, P=+$('#n6a-p').value, D=U-H;
+    $('#n6a-uv').textContent=U+' %'; $('#n6a-hv').textContent=H+(H===1?' punto':' puntos')+(H?' (despeja al '+D+' %)':''); $('#n6a-pv').textContent=P+' min';
+    const al=[]; let on=false,c=0,ini=0;
+    for(let m=0;m<N;m++){
+      if(!on){c=v[m]>U?c+1:0; if(c>=P){on=true;ini=m;}}
+      else if((H?v[m]<D:v[m]<=U)){on=false;al.push([ini,m]);c=0;}
+    }
+    if(on)al.push([ini,N]);
+    let h='';
+    [50,60,70,80,90,100].forEach(p=>{h+='<line x1="'+X0+'" y1="'+y(p)+'" x2="'+X1+'" y2="'+y(p)+'" class="n6a-grid"/><text x="'+(X0-6)+'" y="'+(y(p)+4)+'" text-anchor="end" class="n6a-tx">'+p+'</text>';});
+    for(let m=0;m<=N;m+=60)h+='<text x="'+x(m)+'" y="'+(Y0+18)+'" text-anchor="'+(m===N?'end':'middle')+'" class="n6a-tx">'+(18+m/60)+':00</text>';
+    al.forEach(([a,b])=>{h+='<rect x="'+x(a)+'" y="'+Y1+'" width="'+Math.max(1.5,x(b)-x(a))+'" height="'+(Y0-Y1)+'" class="n6a-zona"/>';});
+    let p='';v.forEach((q,m)=>{p+=x(m).toFixed(1)+','+y(q).toFixed(1)+' ';});
+    h+='<polyline points="'+p+'" class="n6a-sig"/>';
+    h+='<line x1="'+X0+'" y1="'+y(U)+'" x2="'+X1+'" y2="'+y(U)+'" class="n6a-on"/><text x="'+(X0+4)+'" y="'+(y(U)-5)+'" class="n6a-ont">activa: '+U+' %</text>';
+    if(H)h+='<line x1="'+X0+'" y1="'+y(D)+'" x2="'+X1+'" y2="'+y(D)+'" class="n6a-off"/><text x="'+(X0+4)+'" y="'+(y(D)+15)+'" class="n6a-offt">despeja: '+D+' %</text>';
+    const m40=220;
+    h+='<line x1="'+x(m40)+'" y1="'+Y1+'" x2="'+x(m40)+'" y2="'+Y0+'" class="n6a-mark"/><text x="'+(x(m40)+4)+'" y="'+(Y1+12)+'" class="n6a-markt">21:40</text>';
+    h+='<text x="'+X0+'" y="'+(Y0+36)+'" class="n6a-tx">alarmas:</text>';
+    al.forEach(([a,b])=>{h+='<rect x="'+x(a)+'" y="'+(Y0+27)+'" width="'+Math.max(2,x(b)-x(a))+'" height="12" rx="2" class="n6a-al"/>';});
+    $('#n6a-svg').innerHTML=h;
+    const tot=al.reduce((t,[a,b])=>t+b-a,0);
+    const pri=al.length?al[0][0]:null;
+    let msg;
+    if(!al.length)msg='<span class="warn">Ninguna alarma: el umbral es tan alto que el enlace nunca lo cruza el tiempo suficiente. El NOC no se entera de la congestión.</span>';
+    else if(al.length===1&&pri<=m40)msg='<span class="ok">Una sola alarma, abierta a las '+hh(pri)+', antes de las 21:40. Dice exactamente lo que pasa: el enlace está lleno esta noche.</span>';
+    else if(al.length===1)msg='<span class="warn">Una sola alarma, pero llega a las '+hh(pri)+', después de las 21:40: el filtro quitó tanto ruido que avisa tarde.</span>';
+    else msg='<span class="warn">'+al.length+' alarmas para un solo hecho («el enlace anda cerca del límite»): el NOC recibe un aviso cada vez que la curva cruza el umbral.</span>';
+    $('#n6a-out').innerHTML='<span class="big">'+al.length+' alarma'+(al.length===1?'':'s')+' · '+f(tot)+' min abiertas en total</span>'+msg+
+      (al.length?'<span>Primera alarma: '+hh(pri)+'. Alarma más corta: '+f(Math.min(...al.map(([a,b])=>b-a)))+' min.</span>':'');
+  }
+  ['#n6a-u','#n6a-h','#n6a-p'].forEach(q=>$(q).addEventListener('input',calc));
+  calc();
+})();
+</script>
+<script>
+(function(){
+  const {$}=window.Lab;
+  // [inicio en s, duración en s]
+  const B=[[290,12],[372,8],[455,25],[520,14],[611,6],[1262,18],[1330,7],[1410,40],[1490,11],[1555,9],[1860,360],[2640,15],[2705,8],[2790,22],[2850,12],[2930,10],[3010,70],[3300,9]];
+  const T=3600, X0=110, X1=630, x=t=>X0+t/T*(X1-X0);
+  const LARGA=10;
+  function calc(){
+    const A=+$('#n6b-a').value, C=+$('#n6b-c').value, dd=$('#n6b-dd').checked, fl=$('#n6b-fl').checked;
+    $('#n6b-av').textContent=A+' s'; $('#n6b-cv').textContent=C+' s';
+    // aleteo: bajadas que forman parte de un grupo de 4 en 10 min
+    const enAleteo=B.map(()=>false), grupos=[];
+    if(fl){
+      for(let i=0;i<B.length;i++){let j=i;while(j+1<B.length&&B[j+1][0]-B[i][0]<=600)j++;
+        if(j-i+1>=4)for(let k=i;k<=j;k++)if(B[k][1]<120)enAleteo[k]=true;}
+      let g=null;B.forEach(([s,d],i)=>{if(!enAleteo[i])return;if(g&&s-g[1]<=600)g[1]=s+d;else{g=[s,s+d];grupos.push(g);}});
+    }
+    // alarmas de caída
+    const al=[]; let not=[];
+    B.forEach(([s,d],i)=>{
+      if(enAleteo[i]||d<=A)return;
+      const ab=s+A, ci=s+d+C;
+      const ult=al[al.length-1];
+      if(ult&&ab<=ult.ci){ult.ci=Math.max(ult.ci,ci);ult.rep++;ult.idx.push(i);return;}
+      if(dd&&ult&&ab-ult.ci<=300){ult.ci=ci;ult.rep++;ult.idx.push(i);return;}
+      al.push({ab:ab,ci:ci,rep:1,idx:[i]});not.push(ab);
+    });
+    grupos.forEach(g=>not.push(g[0]));
+    not.sort((a,b)=>a-b);
+    let h='';
+    for(let m=0;m<=60;m+=10)h+='<text x="'+x(m*60)+'" y="192" text-anchor="'+(m===60?'end':'middle')+'" class="n6b-tx">'+(m<60?'3:'+String(m).padStart(2,'0'):'4:00')+'</text>';
+    h+='<text x="4" y="34" class="n6b-lb">Puerto</text><line x1="'+X0+'" y1="30" x2="'+X1+'" y2="30" class="n6b-base"/>';
+    B.forEach(([s,d])=>{h+='<rect x="'+x(s)+'" y="20" width="'+Math.max(2,x(s+d)-x(s))+'" height="20" class="n6b-dn"/>';});
+    h+='<text x="4" y="84" class="n6b-lb">Alarmas</text><line x1="'+X0+'" y1="80" x2="'+X1+'" y2="80" class="n6b-base"/>';
+    al.forEach(a=>{h+='<rect x="'+x(a.ab)+'" y="70" width="'+Math.max(2.5,x(Math.min(T,a.ci))-x(a.ab))+'" height="20" rx="2" class="n6b-al"/>';
+      if(a.rep>1)h+='<text x="'+(x(a.ab)+3)+'" y="66" class="n6b-tx">×'+a.rep+'</text>';});
+    h+='<text x="4" y="124" class="n6b-lb">Inestable</text><line x1="'+X0+'" y1="120" x2="'+X1+'" y2="120" class="n6b-base"/>';
+    grupos.forEach(g=>{h+='<rect x="'+x(g[0])+'" y="110" width="'+Math.max(3,x(g[1]+600)-x(g[0]))+'" height="20" rx="2" class="n6b-fl"/>';});
+    h+='<text x="4" y="164" class="n6b-lb">Avisos</text><line x1="'+X0+'" y1="160" x2="'+X1+'" y2="160" class="n6b-base"/>';
+    not.forEach(t=>{h+='<circle cx="'+x(t)+'" cy="160" r="5" class="n6b-not"/>';});
+    $('#n6b-svg').innerHTML=h;
+    const larga=al.find(a=>a.idx.includes(LARGA));
+    const avisoLarga=larga&&larga.idx[0]===LARGA;
+    let msg;
+    if(!larga)msg='<span class="warn">La caída larga de las 3:31 no generó su propia alarma.</span>';
+    else if(!avisoLarga)msg='<span class="warn">La caída larga de las 3:31 quedó escondida dentro de una alarma que ya estaba abierta: nadie recibe un aviso nuevo cuando el puerto se cae de verdad.</span>';
+    else msg='<span class="'+(A<=30?'ok':'warn')+'">La caída larga de las 3:31 se avisa '+(A?A+' s después de empezar':'al instante')+'.</span>';
+    $('#n6b-out').innerHTML='<span class="big">'+not.length+' aviso'+(not.length===1?'':'s')+' en una hora · '+al.length+' alarma'+(al.length===1?'':'s')+' de caída'+(grupos.length?' · '+grupos.length+' de puerto inestable':'')+'</span>'+msg+
+      '<span>'+(fl?(grupos.length?'La alarma «puerto inestable» pide la acción correcta: mandar a limpiar el conector.':'Ningún grupo llegó a 4 bajadas en 10 minutos.'):'Sin detección de aleteo, nadie recibe el mensaje que importa: que el puerto tiene un problema físico.')+'</span>';
+  }
+  ['#n6b-a','#n6b-c'].forEach(q=>$(q).addEventListener('input',calc));
+  ['#n6b-dd','#n6b-fl'].forEach(q=>$(q).addEventListener('change',calc));
+  calc();
+})();
+</script>
+</body>
+</html>
