@@ -4,7 +4,7 @@ Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topolog
 
 **Ver en línea:** https://aaramirez.github.io/nms/
 
-Este repositorio solo tiene el sitio generado. El curso está en preparación: la tabla de contenido ya está publicada para revisión.
+Este repositorio solo tiene el sitio generado. Curso completo: 13 capítulos con laboratorios interactivos, diagramas y prácticas.
 
 | # | Capítulo |
 |---|---|
