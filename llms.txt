@@ -1,0 +1,39 @@
+# NMS: la gestión de red
+
+> Cómo un operador vigila miles de equipos las 24 horas: descubrimiento y topología, SNMP, syslog y telemetría, alarmas y correlación, notificaciones, rendimiento y capacidad, tickets y la operación de un NOC.
+
+Curso visual e interactivo de Alexander A. Ramírez M., con licencia CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.es). Sitio: https://aaramirez.github.io/nms/
+
+Cada página tiene su versión en Markdown (el mismo nombre con .md). El curso entero en un solo archivo: https://aaramirez.github.io/nms/curso-completo.md
+
+## Tabla de contenido
+
+- [Tabla de contenido](https://aaramirez.github.io/nms/temario.md)
+
+## Parte 1 · Ver la red
+
+- [01. Qué es un NMS](https://aaramirez.github.io/nms/01-que-es-un-nms.md)
+- [02. Descubrimiento y topología](https://aaramirez.github.io/nms/02-descubrimiento-y-topologia.md)
+
+## Parte 2 · Cómo hablan los equipos
+
+- [03. SNMP](https://aaramirez.github.io/nms/03-snmp.md)
+- [04. Syslog y eventos](https://aaramirez.github.io/nms/04-syslog-y-eventos.md)
+- [05. Telemetría](https://aaramirez.github.io/nms/05-telemetria.md)
+
+## Parte 3 · Alarmas
+
+- [06. Alarmas](https://aaramirez.github.io/nms/06-alarmas.md)
+- [07. Correlación](https://aaramirez.github.io/nms/07-correlacion.md)
+- [08. Notificaciones y guardias](https://aaramirez.github.io/nms/08-notificaciones-y-guardias.md)
+
+## Parte 4 · Rendimiento y capacidad
+
+- [09. Rendimiento](https://aaramirez.github.io/nms/09-rendimiento.md)
+- [10. Capacidad y tableros](https://aaramirez.github.io/nms/10-capacidad-y-tableros.md)
+
+## Parte 5 · El NOC
+
+- [11. Tickets](https://aaramirez.github.io/nms/11-tickets.md)
+- [12. El NOC](https://aaramirez.github.io/nms/12-el-noc.md)
+- [13. Plataformas NMS](https://aaramirez.github.io/nms/13-plataformas-nms.md)
